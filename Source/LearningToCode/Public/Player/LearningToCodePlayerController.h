@@ -16,6 +16,8 @@ class LEARNINGTOCODE_API ALearningToCodePlayerController : public APlayerControl
 	GENERATED_BODY()
 
 public:
+	virtual void BeginPlay() override;
+
 	// A "Client" RPC: the function body ALWAYS runs on the client machine.
 	// When the server calls it, Unreal serializes the arguments and sends
 	// them to the client that owns this controller. "Reliable" = the

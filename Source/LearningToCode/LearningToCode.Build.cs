@@ -12,6 +12,10 @@ public class LearningToCode : ModuleRules
 		// and UUserWidget live in the UMG modules.
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Slate", "SlateCore" });
 
+		// LAN sessions for the main menu's Host/Join buttons (the default
+		// "NULL" online subsystem provides LAN play with no accounts).
+		PrivateDependencyModuleNames.Add("OnlineSubsystem");
+
 		// Editor-only modules: used by the CreateInteractPromptWidget commandlet
 		// (it generates the WBP_InteractPrompt asset). bBuildEditor is false
 		// for packaged game builds, so this code never ships with the game.
