@@ -1,0 +1,19 @@
+﻿Namespace,Key,Source,Translation
+LearningToCode.Dialogue.CubeMerchant,Start.Speaker,Cube Merchant,Marchand de Cubes
+LearningToCode.Dialogue.CubeMerchant,Start.Text,"Well met, traveler! Few find their way to my corner of the void. What brings you here?","Bien rencontré, voyageur ! Peu trouvent leur chemin jusqu'à mon coin du vide. Qu'est-ce qui vous amène ?"
+LearningToCode.Dialogue.CubeMerchant,Start.Choice0,Who are you?,Qui êtes-vous ?
+LearningToCode.Dialogue.CubeMerchant,Start.Choice1,A pleasure to meet you!,Un plaisir de vous rencontrer !
+LearningToCode.Dialogue.CubeMerchant,Start.Choice2,"Out of my way, tin can.","Écartez-vous, boîte de conserve."
+LearningToCode.Dialogue.CubeMerchant,Start.Choice3,Just passing through.,Je ne fais que passer.
+LearningToCode.Dialogue.CubeMerchant,WhoAreYou.Speaker,Cube Merchant,Marchand de Cubes
+LearningToCode.Dialogue.CubeMerchant,WhoAreYou.Text,"I am the Cube Merchant — keeper of shapes, seller of sides. Six faces to a cube, and the best prices in the sector.","Je suis le Marchand de Cubes — gardien des formes, vendeur de faces. Six faces par cube, et les meilleurs prix du secteur."
+LearningToCode.Dialogue.CubeMerchant,WhoAreYou.Choice0,Fascinating. Tell me more.,Fascinant. Dites-m'en plus.
+LearningToCode.Dialogue.CubeMerchant,WhoAreYou.Choice1,Boring.,Ennuyeux.
+LearningToCode.Dialogue.CubeMerchant,WhoAreYou.Choice2,Goodbye.,Au revoir.
+LearningToCode.Dialogue.CubeMerchant,Friendly.Speaker,Cube Merchant,Marchand de Cubes
+LearningToCode.Dialogue.CubeMerchant,Friendly.Text,"Warm words! The void is cold — carry a little warmth with you, traveler. My door is always open.","Des mots chaleureux ! Le vide est froid — emportez un peu de chaleur avec vous, voyageur. Ma porte est toujours ouverte."
+LearningToCode.Dialogue.CubeMerchant,Friendly.Choice0,"Farewell, merchant.","Adieu, marchand."
+LearningToCode.Dialogue.CubeMerchant,RenegadeReply.Speaker,Cube Merchant,Marchand de Cubes
+LearningToCode.Dialogue.CubeMerchant,RenegadeReply.Text,"Rude. Very rude. Come back when you've learned some manners, spacer.","Impoli. Très impoli. Revenez quand vous aurez appris un peu de savoir-vivre, spacé."
+LearningToCode.Dialogue.CubeMerchant,RenegadeReply.Choice0,Hmph.,Hmpf.
+LearningToCode.UDialogueWidget,EndConversation,End Conversation,Terminer la conversation

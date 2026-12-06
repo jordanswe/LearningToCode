@@ -125,8 +125,22 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &APlayerCharacter::Interact);
 }
 
+// True while the owning player is mid-conversation: we freeze movement
+// and look, Mass Effect style (the wheel wants your full attention).
+static bool IsPlayerInDialogue(const APawn* Pawn)
+{
+	const ALearningToCodePlayerController* PC =
+		Cast<ALearningToCodePlayerController>(Pawn->GetController());
+	return PC && PC->IsDialogueOpen();
+}
+
 void APlayerCharacter::MoveForward(float Value)
 {
+	if (IsPlayerInDialogue(this))
+	{
+		return;
+	}
+
 	// Push the character along its own forward direction (which the mouse
 	// keeps pointed where we're looking). Value is +1 for W, -1 for S.
 	AddMovementInput(GetActorForwardVector(), Value);
@@ -134,12 +148,22 @@ void APlayerCharacter::MoveForward(float Value)
 
 void APlayerCharacter::MoveRight(float Value)
 {
+	if (IsPlayerInDialogue(this))
+	{
+		return;
+	}
+
 	// Same idea, sideways: +1 for D, -1 for A.
 	AddMovementInput(GetActorRightVector(), Value);
 }
 
 void APlayerCharacter::Turn(float Value)
 {
+	if (IsPlayerInDialogue(this))
+	{
+		return;
+	}
+
 	// Feeds mouse X into the controller's yaw rotation. Because we set
 	// bUseControllerRotationYaw = true, the cube spins with it.
 	AddControllerYawInput(Value);
@@ -147,6 +171,11 @@ void APlayerCharacter::Turn(float Value)
 
 void APlayerCharacter::LookUp(float Value)
 {
+	if (IsPlayerInDialogue(this))
+	{
+		return;
+	}
+
 	// Feeds mouse Y into the controller's pitch. The spring arm follows
 	// that pitch (bUsePawnControlRotation), so the camera looks up/down.
 	AddControllerPitchInput(Value);
@@ -194,13 +223,22 @@ void APlayerCharacter::ServerInteract_Implementation(AActor* TargetNPC)
 	}
 
 	// Valid interaction. Confirm it on THIS player's screen with the Client
-	// RPC — only the interacting player sees the message.
+	// RPC — only the interacting player sees the result.
 	if (ALearningToCodePlayerController* PC = Cast<ALearningToCodePlayerController>(GetController()))
 	{
-		const FText Message = FText::Format(
-			LOCTEXT("InteractConfirm", "Player interacted with {0}"),
-			FText::FromString(NPC->GetName()));
-		PC->ClientShowMessage(Message, 5.f);
+		if (NPC->Conversation)
+		{
+			// The NPC has a conversation: pop the dialogue wheel on this
+			// player's screen (local UI — other players don't see it).
+			PC->ClientOpenDialogue(NPC->Conversation, NPC->DialogueStartNode);
+		}
+		else
+		{
+			const FText Message = FText::Format(
+				LOCTEXT("InteractConfirm", "Player interacted with {0}"),
+				FText::FromString(NPC->GetName()));
+			PC->ClientShowMessage(Message, 5.f);
+		}
 	}
 }
 

@@ -10,12 +10,17 @@
 #include "GameFramework/PlayerController.h"
 #include "LearningToCodePlayerController.generated.h"
 
+class UDataTable;
+class UDialogueWidget;
+
 UCLASS()
 class LEARNINGTOCODE_API ALearningToCodePlayerController : public APlayerController
 {
 	GENERATED_BODY()
 
 public:
+	ALearningToCodePlayerController();
+
 	virtual void BeginPlay() override;
 
 	// A "Client" RPC: the function body ALWAYS runs on the client machine.
@@ -27,4 +32,48 @@ public:
 	// helpers from APlayerController, so we roll our own.
 	UFUNCTION(Client, Reliable)
 	void ClientShowMessage(const FText& Message, float Duration);
+
+	// ----- Dialogue (Mass Effect style wheel) -----
+
+	// Client RPC: after the server validates an interaction with an NPC
+	// that has a Conversation, it tells THIS player's client to open the
+	// dialogue wheel. Only the interacting player ever sees it.
+	UFUNCTION(Client, Reliable)
+	void ClientOpenDialogue(UDataTable* ConversationTable, FName StartNode);
+
+	// Open the wheel locally. Used by the RPC above AND by the
+	// StartDialogue exec command below.
+	void OpenDialogue(UDataTable* ConversationTable, FName StartNode);
+
+	// Close the wheel and restore game input. The widget calls this when
+	// the player picks an ending.
+	UFUNCTION(BlueprintCallable)
+	void CloseDialogue();
+
+	// True while a conversation is open. The pawn checks this to freeze
+	// movement and look input, Mass Effect style.
+	bool IsDialogueOpen() const { return ActiveDialogueWidget != nullptr; }
+
+	// Console command (type it in the ~ console, or pass
+	// -ExecCmds="StartDialogue" on the command line — PlayTest.bat style
+	// testing): opens a conversation with the nearest NPC that has one.
+	UFUNCTION(Exec)
+	void StartDialogue();
+
+	// Console command: switch the display language at runtime, e.g.
+	// "SetLanguage fr". Needs the translations compiled first
+	// (-run=CompileTranslations). All FText re-resolves immediately;
+	// an open conversation refreshes in the new language.
+	UFUNCTION(Exec)
+	void SetLanguage(const FString& CultureCode);
+
+private:
+	// The wheel's widget class: WBP_DialogueWheel if it exists,
+	// otherwise the pure-C++ UDialogueWidget fallback.
+	UPROPERTY()
+	TSubclassOf<UDialogueWidget> DialogueWidgetClass;
+
+	// The conversation currently on screen (null = none).
+	UPROPERTY()
+	TObjectPtr<UDialogueWidget> ActiveDialogueWidget;
 };

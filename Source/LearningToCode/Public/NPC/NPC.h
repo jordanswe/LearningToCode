@@ -23,6 +23,7 @@
 class UStaticMeshComponent;
 class USphereComponent;
 class UWidgetComponent;
+class UDataTable;
 
 UCLASS()
 class LEARNINGTOCODE_API ANPC : public AActor
@@ -42,6 +43,16 @@ public:
 	// trigger. Editable per NPC — that's your per-NPC UI text.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Interaction")
 	FText InteractPromptText;
+
+	// The conversation this NPC runs when interacted with (a DataTable of
+	// FDialogueNode rows — see ConversationTypes.h). Leave None and
+	// pressing E just prints the old "interacted" message.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
+	TObjectPtr<UDataTable> Conversation;
+
+	// Which row of Conversation to open with.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
+	FName DialogueStartNode;
 
 protected:
 	virtual void BeginPlay() override;

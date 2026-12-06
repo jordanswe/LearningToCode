@@ -84,6 +84,10 @@ ANPC::ANPC()
 
 	// Defaults — editable in the editor per NPC.
 	InteractPromptText = FText::FromString(TEXT("Press E to Interact"));
+
+	// Default conversation opening row (the CreateDialogueContent
+	// commandlet assigns DT_Dialogue to the TestMap NPC).
+	DialogueStartNode = TEXT("Start");
 }
 
 void ANPC::OnConstruction(const FTransform& Transform)

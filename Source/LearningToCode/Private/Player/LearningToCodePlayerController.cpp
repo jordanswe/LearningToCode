@@ -1,7 +1,29 @@
 // LearningToCodePlayerController.cpp
 
 #include "Player/LearningToCodePlayerController.h"
-#include "Engine/Engine.h"   // GEngine (the engine object, for on-screen debug text)
+
+#include "Blueprint/UserWidget.h"
+#include "Containers/Ticker.h"        // FTSTicker (retry logic for StartDialogue)
+#include "Dialogue/DialogueWidget.h"
+#include "Engine/DataTable.h"
+#include "Engine/Engine.h"           // GEngine (the engine object, for on-screen debug text)
+#include "EngineUtils.h"             // TActorIterator
+#include "Internationalization/TextLocalizationManager.h" // EnableGameLocalizationPreview (SetLanguage)
+#include "NPC/NPC.h"
+#include "UObject/ConstructorHelpers.h"
+
+ALearningToCodePlayerController::ALearningToCodePlayerController()
+{
+	// Prefer the widget BLUEPRINT asset (editable in the editor); fall
+	// back to the C++ class if the asset hasn't been created yet.
+	// (Same pattern as MenuPlayerController and the NPC's prompt widget.)
+	static ConstructorHelpers::FObjectFinder<UClass> WheelBP(
+		TEXT("WidgetBlueprint'/Game/UI/WBP_DialogueWheel.WBP_DialogueWheel_C'"));
+
+	DialogueWidgetClass = WheelBP.Succeeded()
+		? static_cast<UClass*>(WheelBP.Object)
+		: UDialogueWidget::StaticClass();
+}
 
 void ALearningToCodePlayerController::BeginPlay()
 {
@@ -32,4 +54,166 @@ void ALearningToCodePlayerController::ClientShowMessage_Implementation(const FTe
 	{
 		GEngine->AddOnScreenDebugMessage(-1, Duration, FColor::White, Message.ToString());
 	}
+}
+
+// ---------------------------------------------------------------------
+// Dialogue
+// ---------------------------------------------------------------------
+
+void ALearningToCodePlayerController::ClientOpenDialogue_Implementation(
+	UDataTable* ConversationTable, FName StartNode)
+{
+	// Runs on the interacting player's client.
+	OpenDialogue(ConversationTable, StartNode);
+}
+
+void ALearningToCodePlayerController::OpenDialogue(
+	UDataTable* ConversationTable, FName StartNode)
+{
+	// UI is local-only; and never stack two conversations.
+	if (!IsLocalPlayerController() || IsDialogueOpen() || ConversationTable == nullptr)
+	{
+		return;
+	}
+
+	UUserWidget* Created = CreateWidget<UUserWidget>(this, DialogueWidgetClass);
+	UDialogueWidget* Wheel = Cast<UDialogueWidget>(Created);
+	if (Wheel == nullptr)
+	{
+		return;
+	}
+
+	Wheel->OwningController = this;
+	Wheel->StartDialogue(ConversationTable, StartNode);
+	Wheel->AddToViewport(20);
+	ActiveDialogueWidget = Wheel;
+
+	// The wheel is clicked with the mouse: show the cursor and let Slate
+	// have the clicks. HideCursorDuringCapture(false) keeps the cursor
+	// visible even while the window isn't focused (dev-friendly).
+	FInputModeGameAndUI Mode;
+	Mode.SetWidgetToFocus(Wheel->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	SetInputMode(Mode);
+	bShowMouseCursor = true;
+
+	UE_LOG(LogTemp, Display, TEXT("Dialogue: conversation opened at node '%s'."), *StartNode.ToString());
+}
+
+void ALearningToCodePlayerController::CloseDialogue()
+{
+	if (!IsDialogueOpen())
+	{
+		return;
+	}
+
+	ActiveDialogueWidget->RemoveFromParent();
+	ActiveDialogueWidget = nullptr;
+
+	// Back to pure game input: cursor hidden, mouse re-captured, so the
+	// camera responds to the mouse again immediately.
+	bShowMouseCursor = false;
+	FInputModeGameOnly GameOnlyMode;
+	SetInputMode(GameOnlyMode);
+
+	UE_LOG(LogTemp, Display, TEXT("Dialogue: conversation ended."));
+}
+
+void ALearningToCodePlayerController::SetLanguage(const FString& CultureCode)
+{
+	if (!IsLocalPlayerController())
+	{
+		return;
+	}
+
+	// 5.8's runtime language switch: reloads the locres for that culture
+	// and re-resolves every FText display string. (If no .locres exists
+	// for the culture, everything simply falls back to the source text.)
+	FTextLocalizationManager::Get().EnableGameLocalizationPreview(CultureCode);
+	UE_LOG(LogTemp, Display, TEXT("Dialogue: language switched to '%s'."), *CultureCode);
+
+	// Text already on screen was resolved in the OLD language — nudge
+	// an open conversation to re-display itself in the new one.
+	if (IsDialogueOpen())
+	{
+		ActiveDialogueWidget->ReloadCurrentNode();
+	}
+}
+
+void ALearningToCodePlayerController::StartDialogue()
+{
+	// Exec command — runs locally on whoever typed it.
+	if (!IsLocalPlayerController())
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (World == nullptr)
+	{
+		return;
+	}
+
+	// Nearest NPC that actually has a conversation.
+	ANPC* BestNPC = nullptr;
+	float BestDistSq = TNumericLimits<float>::Max();
+	const APawn* MyPawn = GetPawn();
+
+	for (TActorIterator<ANPC> It(World); It; ++It)
+	{
+		ANPC* NPC = *It;
+		if (!NPC->Conversation)
+		{
+			continue;
+		}
+
+		const float DistSq = MyPawn
+			? FVector::DistSquared(NPC->GetActorLocation(), MyPawn->GetActorLocation())
+			: 0.f; // no pawn yet: just take the first one we find
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			BestNPC = NPC;
+		}
+	}
+
+	if (BestNPC)
+	{
+		OpenDialogue(BestNPC->Conversation, BestNPC->DialogueStartNode);
+		return;
+	}
+
+	// No NPC yet — the -ExecCmds="StartDialogue" test path can fire before
+	// the map's actors exist. Retry once a second, give up after 30 tries.
+	UE_LOG(LogTemp, Display, TEXT("Dialogue: no conversing NPC found yet — retrying."));
+
+	TWeakObjectPtr<ALearningToCodePlayerController> WeakThis(this);
+	TSharedPtr<int32> Retries = MakeShared<int32>();
+
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+		[WeakThis, Retries](float) -> bool
+		{
+			++(*Retries);
+			ALearningToCodePlayerController* PC = WeakThis.Get();
+
+			if (*Retries > 30 || PC == nullptr || PC->IsDialogueOpen())
+			{
+				return false; // stop retrying
+			}
+
+			if (UWorld* W = PC->GetWorld())
+			{
+				for (TActorIterator<ANPC> It(W); It; ++It)
+				{
+					if ((*It)->Conversation)
+					{
+						PC->OpenDialogue((*It)->Conversation, (*It)->DialogueStartNode);
+						return false; // done
+					}
+				}
+			}
+
+			return true; // keep retrying
+		}));
 }
