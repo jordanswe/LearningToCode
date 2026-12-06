@@ -1,0 +1,41 @@
+# ============================================================
+# Unreal Engine project — ignore everything the engine can
+# regenerate. What IS committed:
+#   LearningToCode.uproject   the project file
+#   Config/                   input/engine settings (C++-driven defaults)
+#   Content/                  maps + Widget Blueprints (via Git LFS)
+#   Source/                   all C++ code
+#   Tools/                    helper scripts
+# ============================================================
+
+# --- Engine-generated folders (huge, rebuildable) ---
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+TraceData/
+
+# --- IDE / project files (regenerate with right-click .uproject
+#     → "Generate Visual Studio project files") ---
+.vs/
+.idea/
+*.sln
+*.slnx
+*.vcxproj
+*.vcxproj.filters
+*.xcodeproj
+*.xcworkspace
+*.xcuserstate
+*.suo
+*.user
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+*.cachefile
+*.ipch
+.vsconfig
+
+# --- OS noise ---
+Thumbs.db
+.DS_Store
