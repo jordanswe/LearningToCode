@@ -17,3 +17,13 @@ LearningToCode.Dialogue.CubeMerchant,RenegadeReply.Speaker,Cube Merchant,Marchan
 LearningToCode.Dialogue.CubeMerchant,RenegadeReply.Text,"Rude. Very rude. Come back when you've learned some manners, spacer.","Impoli. Très impoli. Revenez quand vous aurez appris un peu de savoir-vivre, spacé."
 LearningToCode.Dialogue.CubeMerchant,RenegadeReply.Choice0,Hmph.,Hmpf.
 LearningToCode.UDialogueWidget,EndConversation,End Conversation,Terminer la conversation
+LearningToCode.Dialogue.CubeMerchant,Start_Friendly.Speaker,Cube Merchant,Marchand de Cubes
+LearningToCode.Dialogue.CubeMerchant,Start_Friendly.Text,"Ah, my kind friend! Word travels fast through the void — travelers with warm hearts always find a welcome here. What can I pour for you today?","Ah, mon ami généreux ! Les nouvelles voyagent vite à travers le vide — les voyageurs au cœur chaud trouvent toujours ici un accueil. Que puis-je vous offrir aujourd'hui ?"
+LearningToCode.Dialogue.CubeMerchant,Start_Friendly.Choice0,"Just a story, please.","Juste une histoire, s'il vous plaît."
+LearningToCode.Dialogue.CubeMerchant,Start_Friendly.Choice1,Wonderful to see you!,Merveilleux de vous voir !
+LearningToCode.Dialogue.CubeMerchant,Start_Friendly.Choice2,Just passing through.,Je ne fais que passer.
+LearningToCode.Dialogue.CubeMerchant,Start_Rude.Speaker,Cube Merchant,Marchand de Cubes
+LearningToCode.Dialogue.CubeMerchant,Start_Rude.Text,"You. I remember your manners — or the lack of them. Make it quick, the void won't wait for you.","Toi. Je me souviens de tes manières — ou plutôt de leur absence. Fais vite, le vide ne t'attendra pas."
+LearningToCode.Dialogue.CubeMerchant,Start_Rude.Choice0,"My apologies, merchant.","Toutes mes excuses, marchand."
+LearningToCode.Dialogue.CubeMerchant,Start_Rude.Choice1,"Out of my way, tin can.","Écarte-toi, boîte de conserve."
+LearningToCode.Dialogue.CubeMerchant,Start_Rude.Choice2,Just passing through.,Je ne fais que passer.

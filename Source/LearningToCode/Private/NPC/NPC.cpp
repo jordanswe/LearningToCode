@@ -9,6 +9,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/LearningToCodePlayerState.h"
 #include "Player/PlayerCharacter.h"
 #include "UI/InteractPromptWidget.h"
 #include "UObject/ConstructorHelpers.h"
@@ -88,6 +89,8 @@ ANPC::ANPC()
 	// Default conversation opening row (the CreateDialogueContent
 	// commandlet assigns DT_Dialogue to the TestMap NPC).
 	DialogueStartNode = TEXT("Start");
+	DialogueStartNodeFriendly = TEXT("Start_Friendly");
+	DialogueStartNodeRude = TEXT("Start_Rude");
 }
 
 void ANPC::OnConstruction(const FTransform& Transform)
@@ -234,4 +237,28 @@ bool ANPC::IsPawnOverlapping(const APawn* Pawn) const
 		}
 	}
 	return false;
+}
+
+FName ANPC::PickStartNodeForPlayer(const AController* PlayerController) const
+{
+	// Default greeting unless reputation says otherwise.
+	FName StartNode = DialogueStartNode;
+
+	// Reputation lives on the PlayerState (server copy is authoritative —
+	// and this runs inside ServerInteract, which IS the server).
+	if (const ALearningToCodePlayerState* Player = PlayerController ? PlayerController->GetPlayerState<ALearningToCodePlayerState>() : nullptr)
+	{
+		const int32 Score = Player->ReputationScore();
+
+		if (Score >= FriendlyGreetingScoreThreshold && !DialogueStartNodeFriendly.IsNone())
+		{
+			StartNode = DialogueStartNodeFriendly;
+		}
+		else if (Score <= RudeGreetingScoreThreshold && !DialogueStartNodeRude.IsNone())
+		{
+			StartNode = DialogueStartNodeRude;
+		}
+	}
+
+	return StartNode;
 }

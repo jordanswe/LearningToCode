@@ -230,7 +230,9 @@ void APlayerCharacter::ServerInteract_Implementation(AActor* TargetNPC)
 		{
 			// The NPC has a conversation: pop the dialogue wheel on this
 			// player's screen (local UI — other players don't see it).
-			PC->ClientOpenDialogue(NPC->Conversation, NPC->DialogueStartNode);
+			// Reputation decides the greeting: kind regulars get the warm
+			// row, rude ones the cold row (see ANPC::PickStartNodeForPlayer).
+			PC->ClientOpenDialogue(NPC->Conversation, NPC->PickStartNodeForPlayer(GetController()));
 		}
 		else
 		{

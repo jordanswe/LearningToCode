@@ -16,14 +16,16 @@
 #include "Engine/DataTable.h"
 #include "ConversationTypes.generated.h"
 
-// The "attitude" of a player reply. Drives the wheel segment color,
-// Mass Effect style: Paragon blue on the left, Renegade red on the right.
+// The "attitude" of a player reply. Drives the reply bar color AND the
+// reputation: Friendly replies (+1 friendly), Rude replies (+1 rude).
+// NPCs greet you differently once either side builds up (see ANPC's
+// DialogueStartNodeFriendly / DialogueStartNodeRude).
 UENUM(BlueprintType)
 enum class EDialogueTone : uint8
 {
 	Neutral  UMETA(DisplayName = "Neutral"),
-	Paragon  UMETA(DisplayName = "Paragon"),
-	Renegade UMETA(DisplayName = "Renegade")
+	Friendly UMETA(DisplayName = "Friendly"),
+	Rude     UMETA(DisplayName = "Rude")
 };
 
 // One player reply shown as a segment on the dialogue wheel.

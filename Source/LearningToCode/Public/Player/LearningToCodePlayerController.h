@@ -8,6 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Dialogue/ConversationTypes.h" // EDialogueTone (ReportDialogueTone)
 #include "LearningToCodePlayerController.generated.h"
 
 class UDataTable;
@@ -66,6 +67,11 @@ public:
 	// an open conversation refreshes in the new language.
 	UFUNCTION(Exec)
 	void SetLanguage(const FString& CultureCode);
+
+	// The dialogue widget calls this when the player picks a Friendly or
+	// Rude reply. We forward to the PlayerState's Server RPC, so the
+	// server (not the client!) decides the reputation numbers.
+	void ReportDialogueTone(EDialogueTone Tone);
 
 private:
 	// The wheel's widget class: WBP_DialogueWheel if it exists,

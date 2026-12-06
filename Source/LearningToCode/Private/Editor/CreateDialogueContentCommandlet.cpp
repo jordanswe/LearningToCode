@@ -34,12 +34,19 @@
 
 // Every string in this conversation gets a STABLE namespace + key, so
 // translators (and our Translations/*.csv pipeline) can pin a translation
-// to the key â€” editing the English text never breaks the translations.
+// to the key Ã¢â‚¬â€ editing the English text never breaks the translations.
 #define DIALOGUE_NAMESPACE TEXT("LearningToCode.Dialogue.CubeMerchant")
 
 static bool SaveDialoguePackageToDisk(UPackage* Package, UObject* Asset, const FString& PackageName)
 {
-	const FString Filename = FPackageName::LongPackageNameToFilename(PackageName, FPackageName::GetAssetPackageExtension());
+	// Maps must be saved with the .umap extension — saving a UWorld as
+	// .uasset creates a SECOND package file next to the real map, which
+	// makes the asset registry complain about duplicate package names.
+	const FString Extension = (Asset && Asset->IsA<UWorld>())
+		? FPackageName::GetMapPackageExtension()
+		: FPackageName::GetAssetPackageExtension();
+
+	const FString Filename = FPackageName::LongPackageNameToFilename(PackageName, Extension);
 	FSavePackageArgs SaveArgs;
 	SaveArgs.TopLevelFlags = RF_Public | RF_Standalone;
 	return UPackage::SavePackage(Package, Asset, *Filename, SaveArgs);
@@ -83,7 +90,7 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 
 	//=================================================================================
 	// 1) The conversation data: /Game/Dialogue/DT_CubeMerchant
-	//    One DataTable per NPC â€” duplicate this asset for a new character and
+	//    One DataTable per NPC Ã¢â‚¬â€ duplicate this asset for a new character and
 	//    drop it on that NPC's Conversation property.
 	//=================================================================================
 	const FString TablePackage = TEXT("/Game/Dialogue/DT_CubeMerchant");
@@ -91,7 +98,7 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 
 	if (FPackageName::DoesPackageExist(TablePackage))
 	{
-		UE_LOG(LogTemp, Display, TEXT("DT_CubeMerchant already exists â€” loading it."));
+		UE_LOG(LogTemp, Display, TEXT("DT_CubeMerchant already exists Ã¢â‚¬â€ loading it."));
 		DialogueTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Dialogue/DT_CubeMerchant.DT_CubeMerchant"));
 	}
 	else
@@ -109,25 +116,25 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 			TEXT("Well met, traveler! Few find their way to my corner of the void. What brings you here?"),
 			{
 				MakeChoice(0, TEXT("WhoAreYou"), EDialogueTone::Neutral, TEXT("Start"), TEXT("Who are you?")),
-				MakeChoice(1, TEXT("Friendly"), EDialogueTone::Paragon, TEXT("Start"), TEXT("A pleasure to meet you!")),
-				MakeChoice(2, TEXT("RenegadeReply"), EDialogueTone::Renegade, TEXT("Start"), TEXT("Out of my way, tin can.")),
+				MakeChoice(1, TEXT("Friendly"), EDialogueTone::Friendly, TEXT("Start"), TEXT("A pleasure to meet you!")),
+				MakeChoice(2, TEXT("RenegadeReply"), EDialogueTone::Rude, TEXT("Start"), TEXT("Out of my way, tin can.")),
 				MakeChoice(3, NAME_None, EDialogueTone::Neutral, TEXT("Start"), TEXT("Just passing through.")),
 			}));
 
 		DialogueTable->AddRow(TEXT("WhoAreYou"), MakeNode(
 			TEXT("WhoAreYou"),
 			TEXT("Cube Merchant"),
-			TEXT("I am the Cube Merchant â€” keeper of shapes, seller of sides. Six faces to a cube, and the best prices in the sector."),
+			TEXT("I am the Cube Merchant Ã¢â‚¬â€ keeper of shapes, seller of sides. Six faces to a cube, and the best prices in the sector."),
 			{
 				MakeChoice(0, TEXT("Friendly"), EDialogueTone::Neutral, TEXT("WhoAreYou"), TEXT("Fascinating. Tell me more.")),
-				MakeChoice(1, TEXT("RenegadeReply"), EDialogueTone::Renegade, TEXT("WhoAreYou"), TEXT("Boring.")),
+				MakeChoice(1, TEXT("RenegadeReply"), EDialogueTone::Rude, TEXT("WhoAreYou"), TEXT("Boring.")),
 				MakeChoice(2, NAME_None, EDialogueTone::Neutral, TEXT("WhoAreYou"), TEXT("Goodbye.")),
 			}));
 
 		DialogueTable->AddRow(TEXT("Friendly"), MakeNode(
 			TEXT("Friendly"),
 			TEXT("Cube Merchant"),
-			TEXT("Warm words! The void is cold â€” carry a little warmth with you, traveler. My door is always open."),
+			TEXT("Warm words! The void is cold Ã¢â‚¬â€ carry a little warmth with you, traveler. My door is always open."),
 			{
 				MakeChoice(0, NAME_None, EDialogueTone::Neutral, TEXT("Friendly"), TEXT("Farewell, merchant.")),
 			}));
@@ -137,7 +144,7 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 			TEXT("Cube Merchant"),
 			TEXT("Rude. Very rude. Come back when you've learned some manners, spacer."),
 			{
-				MakeChoice(0, NAME_None, EDialogueTone::Renegade, TEXT("RenegadeReply"), TEXT("Hmph.")),
+				MakeChoice(0, NAME_None, EDialogueTone::Rude, TEXT("RenegadeReply"), TEXT("Hmph.")),
 			}));
 
 		FAssetRegistryModule::AssetCreated(DialogueTable);
@@ -155,6 +162,61 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 		}
 	}
 
+	// ---------------------------------------------------------------------
+	// 1b) Reputation greetings: two extra start rows the NPC picks based
+	//     on how the player has behaved (see ANPC::PickStartNodeForPlayer).
+	//     This runs for NEW and EXISTING tables, so re-running the
+	//     commandlet upgrades an old conversation in place.
+	// ---------------------------------------------------------------------
+	if (DialogueTable != nullptr)
+	{
+		bool bTableDirty = false;
+
+		if (!DialogueTable->FindRow<FDialogueNode>(TEXT("Start_Friendly"), TEXT("EnsureRows"), false))
+		{
+			DialogueTable->AddRow(TEXT("Start_Friendly"), MakeNode(
+				TEXT("Start_Friendly"),
+				TEXT("Cube Merchant"),
+				TEXT("Ah, my kind friend! Word travels fast through the void â€” travelers with warm hearts always find a welcome here. What can I pour for you today?"),
+				{
+					MakeChoice(0, TEXT("WhoAreYou"), EDialogueTone::Neutral, TEXT("Start_Friendly"), TEXT("Just a story, please.")),
+					MakeChoice(1, TEXT("Friendly"), EDialogueTone::Friendly, TEXT("Start_Friendly"), TEXT("Wonderful to see you!")),
+					MakeChoice(2, NAME_None, EDialogueTone::Neutral, TEXT("Start_Friendly"), TEXT("Just passing through.")),
+				}));
+			bTableDirty = true;
+		}
+
+		if (!DialogueTable->FindRow<FDialogueNode>(TEXT("Start_Rude"), TEXT("EnsureRows"), false))
+		{
+			DialogueTable->AddRow(TEXT("Start_Rude"), MakeNode(
+				TEXT("Start_Rude"),
+				TEXT("Cube Merchant"),
+				TEXT("You. I remember your manners â€” or the lack of them. Make it quick, the void won't wait for you."),
+				{
+					MakeChoice(0, TEXT("Friendly"), EDialogueTone::Friendly, TEXT("Start_Rude"), TEXT("My apologies, merchant.")),
+					MakeChoice(1, TEXT("RenegadeReply"), EDialogueTone::Rude, TEXT("Start_Rude"), TEXT("Out of my way, tin can.")),
+					MakeChoice(2, NAME_None, EDialogueTone::Neutral, TEXT("Start_Rude"), TEXT("Just passing through.")),
+				}));
+			bTableDirty = true;
+		}
+
+		if (bTableDirty)
+		{
+			UPackage* TablePackageObj = DialogueTable->GetPackage();
+			TablePackageObj->SetDirtyFlag(true);
+
+			if (!SaveDialoguePackageToDisk(TablePackageObj, DialogueTable, TablePackage))
+			{
+				UE_LOG(LogTemp, Error, TEXT("Failed to save DT_CubeMerchant after adding greeting rows."));
+				++Failures;
+			}
+			else
+			{
+				UE_LOG(LogTemp, Display, TEXT("DT_CubeMerchant upgraded with Start_Friendly + Start_Rude greetings."));
+			}
+		}
+	}
+
 	//=================================================================================
 	// 2) The editable wheel widget: /Game/UI/WBP_DialogueWheel
 	//=================================================================================
@@ -162,7 +224,7 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 
 	if (FPackageName::DoesPackageExist(WidgetPackage))
 	{
-		UE_LOG(LogTemp, Display, TEXT("WBP_DialogueWheel already exists â€” skipping."));
+		UE_LOG(LogTemp, Display, TEXT("WBP_DialogueWheel already exists Ã¢â‚¬â€ skipping."));
 	}
 	else if (DialogueTable == nullptr)
 	{
@@ -279,9 +341,34 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 			for (AActor* Actor : TestMap->PersistentLevel->Actors)
 			{
 				ANPC* NPC = Cast<ANPC>(Actor);
-				if (NPC && NPC->Conversation != DialogueTable)
+				if (NPC == nullptr)
+				{
+					continue;
+				}
+
+				bool bChanged = false;
+
+				if (NPC->Conversation != DialogueTable)
 				{
 					NPC->Conversation = DialogueTable;
+					bChanged = true;
+				}
+
+				// Reputation greetings (older placed NPCs may predate
+				// these properties â€” set them explicitly).
+				if (NPC->DialogueStartNodeFriendly.IsNone())
+				{
+					NPC->DialogueStartNodeFriendly = TEXT("Start_Friendly");
+					bChanged = true;
+				}
+				if (NPC->DialogueStartNodeRude.IsNone())
+				{
+					NPC->DialogueStartNodeRude = TEXT("Start_Rude");
+					bChanged = true;
+				}
+
+				if (bChanged)
+				{
 					NPC->MarkPackageDirty();
 					++Assigned;
 				}
@@ -298,7 +385,7 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 				}
 				else
 				{
-					UE_LOG(LogTemp, Display, TEXT("TestMap saved â€” DT_CubeMerchant assigned to %d NPC(s)."), Assigned);
+					UE_LOG(LogTemp, Display, TEXT("TestMap saved Ã¢â‚¬â€ DT_CubeMerchant assigned to %d NPC(s)."), Assigned);
 				}
 			}
 			else

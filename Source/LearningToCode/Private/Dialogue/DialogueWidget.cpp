@@ -14,6 +14,8 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/DataTable.h"
+#include "Input/Events.h"
+#include "InputCoreTypes.h" // EKeys (the named key constants)
 #include "Player/LearningToCodePlayerController.h"
 
 #define LOCTEXT_NAMESPACE "UDialogueWidget"
@@ -29,10 +31,10 @@ namespace DialogueWheel
 	{
 		switch (Tone)
 		{
-		case EDialogueTone::Paragon:
-			return FLinearColor(0.05f, 0.35f, 0.85f, 0.95f); // ME blue
-		case EDialogueTone::Renegade:
-			return FLinearColor(0.75f, 0.08f, 0.08f, 0.95f); // ME red
+		case EDialogueTone::Friendly:
+			return FLinearColor(0.05f, 0.35f, 0.85f, 0.95f); // warm blue
+		case EDialogueTone::Rude:
+			return FLinearColor(0.75f, 0.08f, 0.08f, 0.95f); // harsh red
 		default:
 			return FLinearColor(0.16f, 0.16f, 0.18f, 0.92f); // neutral gray
 		}
@@ -42,6 +44,18 @@ namespace DialogueWheel
 // ---------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------
+
+UDialogueWidget::UDialogueWidget(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	// CRITICAL for the number-key shortcuts: in 5.8 a plain C++ UUserWidget
+	// defaults bIsFocusable = FALSE (the UMG editor turns it on for new
+	// assets, but our commandlet-built widget and the C++ fallback never
+	// do). An unfocusable widget can never receive keyboard events, so
+	// NativeOnKeyDown below would never fire. (Must be set at construction
+	// time — it is not modifiable at runtime.)
+	SetIsFocusable(true);
+}
 
 void UDialogueWidget::NativeOnInitialized()
 {
@@ -164,11 +178,16 @@ void UDialogueWidget::BuildWheel(const FDialogueNode& Node)
 		Segment->ChoiceIndex = i;
 		Segment->OwnerWidget = this;
 
-		// --- its label: the reply text, left-aligned, uniform width ---
+		// --- its label: hotkey number + reply text, left-aligned ---
 		UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(
 			UTextBlock::StaticClass(),
 			*FString::Printf(TEXT("ChoiceText_%d"), i));
-		Label->SetText(Choice.ChoiceText);
+
+		// "1. Who are you?" — the number is a FORMAT, not part of the
+		// translation, so translators never have to touch it.
+		Label->SetText(FText::Format(
+			LOCTEXT("HotkeyChoice", "{0}. {1}"),
+			FText::AsNumber(i + 1), Choice.ChoiceText));
 		Label->SetColorAndOpacity(FLinearColor::White);
 		Label->SetFontSize(15.f);
 		Label->SetJustification(ETextJustify::Left);
@@ -201,6 +220,43 @@ void UDialogueChoiceButton::HandleClicked()
 	}
 }
 
+FReply UDialogueWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	// The controller focuses this widget when a dialogue opens, so Slate
+	// sends key presses here before the game sees them.
+	const FKey& Key = InKeyEvent.GetKey();
+
+	// Escape = walk away (Mass Effect style).
+	if (Key == EKeys::Escape)
+	{
+		if (OwningController)
+		{
+			OwningController->CloseDialogue();
+		}
+		return FReply::Handled();
+	}
+
+	// Number row 1-9 = pick that reply bar (gamepad-style play).
+	static const FKey NumberKeys[] = {
+		EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five,
+		EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine
+	};
+
+	for (int32 i = 0; i < UE_ARRAY_COUNT(NumberKeys); ++i)
+	{
+		if (Key == NumberKeys[i])
+		{
+			if (i < CurrentChoices.Num())
+			{
+				HandleChoiceSelected(i);
+			}
+			return FReply::Handled(); // swallow it even if no choice there
+		}
+	}
+
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
 void UDialogueWidget::HandleChoiceSelected(int32 Index)
 {
 	if (!CurrentChoices.IsValidIndex(Index))
@@ -212,6 +268,14 @@ void UDialogueWidget::HandleChoiceSelected(int32 Index)
 
 	UE_LOG(LogTemp, Display, TEXT("Dialogue: player chose '%s' (tone %d)."),
 		*Choice.ChoiceText.ToString(), static_cast<int32>(Choice.Tone));
+
+	// Reputation: tell the controller what attitude we just picked. It
+	// forwards to the PlayerState's Server RPC — the server bumps the
+	// score and writes the ledger to disk.
+	if (OwningController && Choice.Tone != EDialogueTone::Neutral)
+	{
+		OwningController->ReportDialogueTone(Choice.Tone);
+	}
 
 	if (Choice.NextNode.IsNone())
 	{

@@ -4,11 +4,14 @@
 //   - bottom panel : who is speaking + what they just said
 //   - reply bars   : player choices stacked ABOVE the panel (ME 1's
 //                    conversation wheel reimagined as a list), colored
-//                    by tone: Paragon blue / Renegade red / Neutral gray
+//                    by tone: Friendly blue / Rude red / Neutral gray
 //
 // The reply bars are NOT authored in the widget blueprint — they are
 // spawned from C++ at runtime (BuildWheel), one bar per choice, so any
 // node with any number of choices lays itself out automatically.
+//
+// Keyboard: while the wheel is up, keys 1-9 pick the matching reply bar
+// (gamepad-style play), and Escape ends the conversation.
 //
 // Multiplayer note: the conversation is LOCAL UI (like the interact
 // prompt). Only the local player sees it; choices do not affect other
@@ -56,6 +59,8 @@ class LEARNINGTOCODE_API UDialogueWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	UDialogueWidget(const FObjectInitializer& ObjectInitializer);
+
 	// Advance the conversation with the wheel choice at the given index.
 	// Called by the segment buttons.
 	void HandleChoiceSelected(int32 Index);
@@ -75,6 +80,11 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
+
+	// Keyboard shortcuts while the wheel is open: 1-9 pick a reply,
+	// Escape ends the conversation. The controller focuses this widget
+	// when the dialogue opens, so Slate routes key events here first.
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	// ----- Widget tree parts (created by the commandlet-built
 	// WBP_DialogueWheel, or by BuildFallbackTree below) -----

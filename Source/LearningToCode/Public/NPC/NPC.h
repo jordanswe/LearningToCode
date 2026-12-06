@@ -54,6 +54,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
 	FName DialogueStartNode;
 
+	// Reputation changes the greeting: if a player's reputation score
+	// (friendly - rude) reaches the threshold below, the NPC opens with
+	// this row instead. Leave None and the greeting never changes.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
+	FName DialogueStartNodeFriendly;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
+	FName DialogueStartNodeRude;
+
+	// How famous for kindness / rudeness a player must be before this
+	// NPC greets them differently. Score = friendly points - rude points.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
+	int32 FriendlyGreetingScoreThreshold = 2;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
+	int32 RudeGreetingScoreThreshold = -2;
+
+	// Server-side helper: which start row should THIS player see, given
+	// their reputation? (Used by PlayerCharacter's ServerInteract.)
+	FName PickStartNodeForPlayer(const AController* PlayerController) const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;

@@ -10,6 +10,7 @@
 #include "EngineUtils.h"             // TActorIterator
 #include "Internationalization/TextLocalizationManager.h" // EnableGameLocalizationPreview (SetLanguage)
 #include "NPC/NPC.h"
+#include "Player/LearningToCodePlayerState.h"
 #include "UObject/ConstructorHelpers.h"
 
 ALearningToCodePlayerController::ALearningToCodePlayerController()
@@ -118,6 +119,16 @@ void ALearningToCodePlayerController::CloseDialogue()
 	SetInputMode(GameOnlyMode);
 
 	UE_LOG(LogTemp, Display, TEXT("Dialogue: conversation ended."));
+}
+
+void ALearningToCodePlayerController::ReportDialogueTone(EDialogueTone Tone)
+{
+	// Forward to the PlayerState's Server RPC. GetPlayerState<T> finds
+	// ours because the GameMode registered it as PlayerStateClass.
+	if (ALearningToCodePlayerState* RepState = GetPlayerState<ALearningToCodePlayerState>())
+	{
+		RepState->ServerReportDialogueTone(Tone);
+	}
 }
 
 void ALearningToCodePlayerController::SetLanguage(const FString& CultureCode)

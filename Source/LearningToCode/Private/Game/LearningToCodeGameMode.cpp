@@ -1,9 +1,12 @@
 // LearningToCodeGameMode.cpp
 
 #include "Game/LearningToCodeGameMode.h"
+#include "Game/ReputationSaveGame.h"
 #include "Player/LearningToCodePlayerController.h"
+#include "Player/LearningToCodePlayerState.h"
 #include "Player/PlayerCharacter.h"
 
+#include "Kismet/GameplayStatics.h"      // LoadGameFromSlot / SaveGameToSlot / CreateSaveGameObject
 #include "Components/CapsuleComponent.h"   // reading the pawn's capsule size
 #include "EngineUtils.h"                   // TActorIterator: loop over actors in a world
 #include "GameFramework/Character.h"
@@ -20,6 +23,102 @@ ALearningToCodeGameMode::ALearningToCodeGameMode()
 	// Use our PlayerController instead of the plain engine one, so the
 	// NPC's ClientShowMessage RPC exists for every player.
 	PlayerControllerClass = ALearningToCodePlayerController::StaticClass();
+
+	// Our PlayerState carries the replicated reputation numbers.
+	PlayerStateClass = ALearningToCodePlayerState::StaticClass();
+}
+
+// ---------------------------------------------------------------------------
+// Reputation persistence
+// ---------------------------------------------------------------------------
+
+void ALearningToCodeGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+
+	// Try to read yesterday's ledger; if this is the first run ever,
+	// start an empty one.
+	ReputationSave = Cast<UReputationSaveGame>(
+		UGameplayStatics::LoadGameFromSlot(ReputationSlotName, 0));
+
+	if (ReputationSave == nullptr)
+	{
+		ReputationSave = Cast<UReputationSaveGame>(
+			UGameplayStatics::CreateSaveGameObject(UReputationSaveGame::StaticClass()));
+
+		UE_LOG(LogTemp, Display, TEXT("Reputation: no save file yet — starting a fresh ledger."));
+	}
+	else
+	{
+		UE_LOG(LogTemp, Display, TEXT("Reputation: loaded ledger for %d player(s)."),
+			ReputationSave->Entries.Num());
+	}
+}
+
+void ALearningToCodeGameMode::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+
+	// Hand the returning player their reputation back. PlayerStates are
+	// created fresh every session, so this is where the saved numbers get
+	// pushed in (they then replicate to everyone automatically).
+	if (ALearningToCodePlayerState* Player = NewPlayer->GetPlayerState<ALearningToCodePlayerState>())
+	{
+		if (ReputationSave)
+		{
+			if (const FReputationEntry* Entry = ReputationSave->FindEntry(Player->GetPlayerName()))
+			{
+				Player->SetReputationFromSave(Entry->FriendlyPoints, Entry->RudePoints);
+
+				UE_LOG(LogTemp, Display, TEXT("Reputation: '%s' returns — %d friendly / %d rude."),
+					*Player->GetPlayerName(), Entry->FriendlyPoints, Entry->RudePoints);
+			}
+		}
+	}
+}
+
+void ALearningToCodeGameMode::RecordReputationChange(ALearningToCodePlayerState* Player, EDialogueTone Tone)
+{
+	if (Player == nullptr || ReputationSave == nullptr || Tone == EDialogueTone::Neutral)
+	{
+		return; // neutral replies are free
+	}
+
+	FReputationEntry& Entry = ReputationSave->FindOrAddEntry(Player->GetPlayerName());
+
+	if (Tone == EDialogueTone::Friendly)
+	{
+		Entry.FriendlyPoints++;
+	}
+	else // Rude
+	{
+		Entry.RudePoints++;
+	}
+
+	// Keep the live PlayerState in sync (replicates to all clients).
+	Player->SetReputationFromSave(Entry.FriendlyPoints, Entry.RudePoints);
+
+	UE_LOG(LogTemp, Display, TEXT("Reputation: '%s' picked %s — now %d friendly / %d rude."),
+		*Player->GetPlayerName(),
+		Tone == EDialogueTone::Friendly ? TEXT("FRIENDLY") : TEXT("RUDE"),
+		Entry.FriendlyPoints, Entry.RudePoints);
+
+	SaveReputationToDisk();
+}
+
+void ALearningToCodeGameMode::SaveReputationToDisk()
+{
+	if (ReputationSave == nullptr)
+	{
+		return;
+	}
+
+	// User index 0: the game runs single-user per machine; in a packaged
+	// build the engine maps this to the signed-in user automatically.
+	if (!UGameplayStatics::SaveGameToSlot(ReputationSave, ReputationSlotName, 0))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Reputation: failed to write the save file."));
+	}
 }
 
 void ALearningToCodeGameMode::RestartPlayer(AController* NewPlayer)
