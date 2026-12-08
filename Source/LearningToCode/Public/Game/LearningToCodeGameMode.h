@@ -66,6 +66,11 @@ public:
 	// the ledger is written to disk.
 	void RecordReputationChange(ALearningToCodePlayerState* Player, int32 Delta);
 
+	// Server-only: a dialogue node taught the player a quest fact. Stored
+	// once (duplicates ignored), replicated via the PlayerState, and
+	// written to the save file immediately — quests survive restarts.
+	void RecordQuestFlag(ALearningToCodePlayerState* Player, FName Flag);
+
 private:
 	// The in-memory copy of the ledger (server only).
 	UPROPERTY()

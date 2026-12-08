@@ -23,6 +23,7 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Player/LearningToCodePlayerController.h"
+#include "Player/LearningToCodePlayerState.h" // quest flags + reputation for the gates
 #include "Sound/SoundBase.h"
 #include "TextToSpeechEngineSubsystem.h"
 
@@ -241,6 +242,18 @@ void UDialogueWidget::ShowNode(FName RowName)
 		// Model swap + talking animation for this beat (looped while the
 		// line is on screen).
 		OwningController->ApplyDialogueAppearance(*Node, SpeakingNPC.Get());
+
+		// Quest: this beat TEACHES the world a fact. The server records
+		// it on the PlayerState and writes it to the save file, so any
+		// gated choice anywhere — this session or the next — can react.
+		if (Node->bSetsFlag && !Node->SetsFlag.IsNone())
+		{
+			if (ALearningToCodePlayerState* State =
+				OwningController->GetPlayerState<ALearningToCodePlayerState>())
+			{
+				State->ServerAddQuestFlag(Node->SetsFlag);
+			}
+		}
 	}
 
 	// Voice the line: human recording if one exists for this language,
@@ -260,6 +273,35 @@ void UDialogueWidget::BuildWheel(const FDialogueNode& Node)
 	// Wipe the previous beat's segments.
 	ChoiceContainer->ClearChildren();
 	CurrentChoices = Node.Choices;
+
+	// Quest gates: drop replies the player has not earned. Like Mass
+	// Effect, unearned options are HIDDEN, not greyed — you don't know
+	// what you missed until you go make a friend (or an enemy).
+	const ALearningToCodePlayerState* State =
+		OwningController ? OwningController->GetPlayerState<ALearningToCodePlayerState>() : nullptr;
+
+	if (State != nullptr)
+	{
+		CurrentChoices.RemoveAll([State](const FDialogueChoice& Choice)
+		{
+			if (!Choice.RequiresFlag.IsNone() && !State->HasQuestFlag(Choice.RequiresFlag))
+			{
+				return true; // needs a fact the player never learned
+			}
+			if (!Choice.ForbidsFlag.IsNone() && State->HasQuestFlag(Choice.ForbidsFlag))
+			{
+				return true; // already handled — don't ask again
+			}
+			const int32 Score = State->ReputationScore();
+			return Score < Choice.MinReputation || Score > Choice.MaxReputation;
+		});
+
+		if (CurrentChoices.Num() < Node.Choices.Num())
+		{
+			UE_LOG(LogTemp, Display, TEXT("Dialogue: %d of %d replies hidden by quest/reputation gates."),
+				Node.Choices.Num() - CurrentChoices.Num(), Node.Choices.Num());
+		}
+	}
 
 	// A node with no replies still needs an exit — give it one.
 	if (CurrentChoices.IsEmpty())

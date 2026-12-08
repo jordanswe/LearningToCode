@@ -45,4 +45,34 @@ public:
 	// Server-only: the GameMode pushes saved numbers in when the player
 	// logs in (and keeps the pair in sync after every change).
 	void SetReputationFromSave(int32 InFriendly, int32 InRude);
+
+	// -------------------------------------------------------------------
+	// Quest flags — simple TRUE facts the conversations teach the world
+	// ("HeardMerchantName", "CubeDealMade"). A dialogue node with
+	// bSetsFlag records one; choices gate on them. The server owns the
+	// list (ServerAddQuestFlag is the only way in); it replicates to
+	// clients so the wheel can filter, and the GameMode persists it to
+	// the save file so quests survive a restart.
+	// -------------------------------------------------------------------
+	UPROPERTY(ReplicatedUsing = OnRep_QuestFlags, BlueprintReadOnly, Category = "Quest")
+	TArray<FName> QuestFlags;
+
+	// Does this player know this fact? (False for NAME_None.)
+	bool HasQuestFlag(FName Flag) const
+	{
+		return !Flag.IsNone() && QuestFlags.Contains(Flag);
+	}
+
+	// The only way a flag gets set: client asks, server records + saves.
+	UFUNCTION(Server, Reliable)
+	void ServerAddQuestFlag(FName Flag);
+
+	// Server-only: the GameMode restores saved flags at login.
+	void SetQuestFlagsFromSave(const TArray<FName>& InFlags);
+
+	// Fires on clients when the replicated list changes. Nothing
+	// subscribes yet (the wheel re-reads on every ShowNode), but the
+	// hook is here for HUDs that want to react live.
+	UFUNCTION()
+	void OnRep_QuestFlags();
 };

@@ -101,7 +101,9 @@ void ALearningToCodePlayerController::BeginPlay()
 				{
 					for (TActorIterator<ANPC> It(PC->GetWorld()); It; ++It)
 					{
-						const FVector Start = It->GetActorLocation() + FVector(400.f, 0.f, 0.f);
+						// 320cm out: the overlap bubble reaches 300cm, so
+						// even a slow start from the teleport crosses it.
+						const FVector Start = It->GetActorLocation() + FVector(320.f, 0.f, 0.f);
 						PC->ServerSnapPawnTo(Start, FRotator(0.f, 180.f, 0.f));
 						UE_LOG(LogTemp, Display, TEXT("AutoTest: pawn teleported to %s (outside sphere)"),
 							*Start.ToString());
@@ -137,9 +139,9 @@ void ALearningToCodePlayerController::BeginPlay()
 					FTimerHandle HandleToClear = WalkTimer;
 					PC->GetWorldTimerManager().ClearTimer(HandleToClear);
 				}
-			}, 7.f, false);
+			}, 9.f, false);
 
-		// t=8s: first-approach E press.
+		// t=10s: first-approach E press.
 		GetWorldTimerManager().SetTimer(AutoTestTimer4,
 			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
 			{
@@ -167,7 +169,7 @@ void ALearningToCodePlayerController::BeginPlay()
 					UE_LOG(LogTemp, Display, TEXT("AutoTest: pressing E (first approach)"));
 					Pawn->Interact();
 				}
-			}, 8.f, false);
+			}, 10.f, false);
 
 		GetWorldTimerManager().SetTimer(AutoTestTimer5,
 			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
@@ -181,7 +183,7 @@ void ALearningToCodePlayerController::BeginPlay()
 						PC->CloseDialogue();
 					}
 				}
-			}, 9.f, false);
+			}, 11.f, false);
 
 		GetWorldTimerManager().SetTimer(AutoTestTimer6,
 			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
@@ -210,7 +212,7 @@ void ALearningToCodePlayerController::BeginPlay()
 					UE_LOG(LogTemp, Display, TEXT("AutoTest: pressing E (post-dialogue)"));
 					Pawn->Interact();
 				}
-			}, 11.f, false);
+			}, 13.f, false);
 
 		GetWorldTimerManager().SetTimer(AutoTestTimer7,
 			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
@@ -220,7 +222,7 @@ void ALearningToCodePlayerController::BeginPlay()
 					UE_LOG(LogTemp, Display, TEXT("AutoTest: after post-dialogue E, dialogue open = %s"),
 						PC->IsDialogueOpen() ? TEXT("YES") : TEXT("NO"));
 				}
-			}, 12.f, false);
+			}, 14.f, false);
 	}
 }
 
@@ -588,6 +590,21 @@ void ALearningToCodePlayerController::SetLanguage(const FString& CultureCode)
 	if (IsDialogueOpen())
 	{
 		ActiveDialogueWidget->ReloadCurrentNode();
+	}
+}
+
+// TEMP: proves the whole quest flag pipeline with one console command.
+void ALearningToCodePlayerController::TestQuestFlag()
+{
+	if (!IsLocalPlayerController())
+	{
+		return;
+	}
+
+	if (ALearningToCodePlayerState* State = GetPlayerState<ALearningToCodePlayerState>())
+	{
+		UE_LOG(LogTemp, Display, TEXT("Quest: TestQuestFlag — asking the server to learn 'AutoTestFlag'."));
+		State->ServerAddQuestFlag(TEXT("AutoTestFlag"));
 	}
 }
 

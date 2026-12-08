@@ -69,9 +69,11 @@ void ALearningToCodeGameMode::PostLogin(APlayerController* NewPlayer)
 			if (const FReputationEntry* Entry = ReputationSave->FindEntry(Player->GetPlayerName()))
 			{
 				Player->SetReputationFromSave(Entry->FriendlyPoints, Entry->RudePoints);
+				Player->SetQuestFlagsFromSave(Entry->QuestFlags);
 
-				UE_LOG(LogTemp, Display, TEXT("Reputation: '%s' returns — %d friendly / %d rude."),
-					*Player->GetPlayerName(), Entry->FriendlyPoints, Entry->RudePoints);
+				UE_LOG(LogTemp, Display, TEXT("Reputation: '%s' returns — %d friendly / %d rude / %d quest flags."),
+					*Player->GetPlayerName(), Entry->FriendlyPoints, Entry->RudePoints,
+					Entry->QuestFlags.Num());
 			}
 		}
 	}
@@ -100,6 +102,29 @@ void ALearningToCodeGameMode::RecordReputationChange(ALearningToCodePlayerState*
 
 	UE_LOG(LogTemp, Display, TEXT("Reputation: '%s' picked %+d — now %d friendly / %d rude."),
 		*Player->GetPlayerName(), Delta, Entry.FriendlyPoints, Entry.RudePoints);
+
+	SaveReputationToDisk();
+}
+
+void ALearningToCodeGameMode::RecordQuestFlag(ALearningToCodePlayerState* Player, FName Flag)
+{
+	if (Player == nullptr || ReputationSave == nullptr || Flag.IsNone())
+	{
+		return; // empty flag = nothing to remember
+	}
+
+	FReputationEntry& Entry = ReputationSave->FindOrAddEntry(Player->GetPlayerName());
+
+	if (Entry.QuestFlags.Contains(Flag))
+	{
+		return; // already known — no re-save, no log spam
+	}
+
+	Entry.QuestFlags.Add(Flag);
+	Player->SetQuestFlagsFromSave(Entry.QuestFlags); // replicates to clients
+
+	UE_LOG(LogTemp, Display, TEXT("Quest: '%s' learned flag '%s' (%d known)."),
+		*Player->GetPlayerName(), *Flag.ToString(), Entry.QuestFlags.Num());
 
 	SaveReputationToDisk();
 }

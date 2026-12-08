@@ -102,6 +102,11 @@ public:
 	UFUNCTION(Exec)
 	void SetLanguage(const FString& CultureCode);
 
+	// TEMP: exec — proves the quest flag write path (server RPC + save
+	// file + replication) without needing to walk a whole conversation.
+	UFUNCTION(Exec)
+	void TestQuestFlag();
+
 	// The dialogue widget calls this when the player picks a reply whose
 	// row carries a ReputationChange number (+N nice / -N rude). We
 	// forward to the PlayerState's Server RPC, so the server (not the

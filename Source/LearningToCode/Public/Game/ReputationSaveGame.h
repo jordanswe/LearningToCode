@@ -1,4 +1,4 @@
-﻿// ReputationSaveGame.h
+// ReputationSaveGame.h
 // The on-disk reputation ledger, written by the server (GameMode).
 // One file holds every player the server has ever met, keyed by player
 // name — so closing the game and coming back tomorrow, the Cube Merchant
@@ -24,6 +24,12 @@ struct FReputationEntry
 
 	UPROPERTY(BlueprintReadWrite, Category = "Reputation")
 	int32 RudePoints = 0;
+
+	// Quest facts this player has learned ("HeardMerchantName", ...).
+	// Saved alongside reputation so conversations resume where they
+	// left off — the merchant remembers your deal tomorrow.
+	UPROPERTY(BlueprintReadWrite, Category = "Quest")
+	TArray<FName> QuestFlags;
 };
 
 UCLASS()

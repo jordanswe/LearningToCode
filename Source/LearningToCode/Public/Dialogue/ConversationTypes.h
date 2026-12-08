@@ -73,6 +73,33 @@ struct FDialogueChoice
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue")
 	int32 ReputationChange = 0;
 
+	// ----- Quest gates: hide this reply unless the player qualifies -----
+	// Flags are simple TRUE/absent quest facts ("CubeDealMade") stored
+	// server-side on the PlayerState and saved to disk. A node can SET a
+	// flag when it shows (see FDialogueNode::bSetsFlag); choices gate on
+	// them here. Gated-out replies are hidden from the wheel entirely —
+	// like Mass Effect, you don't see options you haven't earned.
+	//
+	// Only show this reply if the player HAS this flag (NAME_None = no
+	// requirement).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Gates")
+	FName RequiresFlag;
+
+	// Hide this reply if the player has this flag (NAME_None = never
+	// hidden). Example: a first-meeting question that vanishes once you
+	// already know the answer.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Gates")
+	FName ForbidsFlag;
+
+	// Reputation score window (score = friendly - rude). Defaults are
+	// wide open; set MinReputation = 0 to mean "not known as rude", or
+	// MaxReputation = -1 to mean "only known as rude".
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Gates")
+	int32 MinReputation = -9999;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Gates")
+	int32 MaxReputation = 9999;
+
 	// Human voice recording for this reply (optional). Leave empty and the
 	// text-to-speech voice reads it instead.
 	//
@@ -101,6 +128,16 @@ struct FDialogueNode : public FTableRowBase
 	// What the NPC says at this beat.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue", meta = (MultiLine = true))
 	FText Text;
+
+	// ----- Quest flag: what this beat TEACHES the world -----
+	// When this node shows, the server records the flag on the player
+	// (persisted to the save file). Choices elsewhere in ANY conversation
+	// can then require or forbid it — this is how quests remember things.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Quest")
+	bool bSetsFlag = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Quest", meta = (EditCondition = "bSetsFlag"))
+	FName SetsFlag;
 
 	// The camera for this beat (see EDialogueShot). Ignored when
 	// bUseCameraLocation below is on.

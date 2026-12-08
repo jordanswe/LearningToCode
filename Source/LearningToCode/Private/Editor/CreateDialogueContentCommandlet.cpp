@@ -236,6 +236,169 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 	}
 
 	// ---------------------------------------------------------------------
+	// 1b2) Quest demo: flags + gated choices (runs for NEW and EXISTING
+	//      tables, same upgrade-in-place trick as the greetings).
+	//      The flow this teaches:
+	//        - The WhoAreYou beat SETS the flag "HeardMerchantName"
+	//          (persisted to the save file the moment it shows).
+	//        - "Who are you?" is FORBIDDEN once you know the answer —
+	//          on your second visit that reply is simply gone.
+	//        - "Do you sell in bulk?" REQUIRES the name flag — it only
+	//          appears after you've asked who he is.
+	//        - "Give me a friend's discount." needs reputation >= 0 —
+	//          known-rude players never see it.
+	//        - Closing the deal SETS "CubeDealMade" — a second flag,
+	//          proof that quests survive restarts.
+	// ---------------------------------------------------------------------
+	if (DialogueTable != nullptr)
+	{
+		bool bQuestDirty = false;
+
+		// The name beat teaches the flag (idempotent: only writes once).
+		if (FDialogueNode* NameBeat = DialogueTable->FindRow<FDialogueNode>(
+				TEXT("WhoAreYou"), TEXT("QuestRows"), false))
+		{
+			if (!NameBeat->bSetsFlag)
+			{
+				NameBeat->bSetsFlag = true;
+				NameBeat->SetsFlag = TEXT("HeardMerchantName");
+				bQuestDirty = true;
+			}
+		}
+
+		// New quest beats.
+		if (!DialogueTable->FindRow<FDialogueNode>(TEXT("BulkDeal"), TEXT("QuestRows"), false))
+		{
+			DialogueTable->AddRow(TEXT("BulkDeal"), MakeNode(
+				TEXT("BulkDeal"),
+				TEXT("Cube Merchant"),
+				TEXT("Bulk? Ha! Six cubes for the price of five — but only for travelers who know a merchant's name. Lucky for you, you do now."),
+				{
+					MakeChoice(0, TEXT("BulkDone"), EDialogueTone::Friendly, TEXT("BulkDeal"), TEXT("Deal — I'll take six.")),
+					MakeChoice(1, NAME_None, EDialogueTone::Neutral, TEXT("BulkDeal"), TEXT("Maybe later.")),
+				}));
+			bQuestDirty = true;
+		}
+
+		if (!DialogueTable->FindRow<FDialogueNode>(TEXT("BulkDone"), TEXT("QuestRows"), false))
+		{
+			FDialogueNode Done = MakeNode(
+				TEXT("BulkDone"),
+				TEXT("Cube Merchant"),
+				TEXT("Six cubes, five prices. A pleasure doing business, spacer — tell your friends."),
+				{});
+			Done.bSetsFlag = true;
+			Done.SetsFlag = TEXT("CubeDealMade");
+			DialogueTable->AddRow(TEXT("BulkDone"), Done);
+			bQuestDirty = true;
+		}
+
+		if (!DialogueTable->FindRow<FDialogueNode>(TEXT("Discount"), TEXT("QuestRows"), false))
+		{
+			DialogueTable->AddRow(TEXT("Discount"), MakeNode(
+				TEXT("Discount"),
+				TEXT("Cube Merchant"),
+				TEXT("A discount? For a friend of the cubes — ten percent off, and no arguments."),
+				{}));
+			bQuestDirty = true;
+		}
+
+		// Gated replies on every greeting row. The gates themselves decide
+		// who sees what — one code path proves both kinds work.
+		const auto AddGatedChoice = [&DialogueTable](FName Row, const TCHAR* Key, const TCHAR* Text,
+			FName Next, FName Requires, FName Forbids, int32 MinRep) -> bool
+		{
+			FDialogueNode* NodeRow = DialogueTable->FindRow<FDialogueNode>(Row, TEXT("QuestRows"), false);
+			if (NodeRow == nullptr)
+			{
+				return false;
+			}
+			for (const FDialogueChoice& Existing : NodeRow->Choices)
+			{
+				if (Existing.NextNode == Next && Existing.RequiresFlag == Requires && Existing.ForbidsFlag == Forbids)
+				{
+					return false; // already added (commandlet re-run)
+				}
+			}
+			FDialogueChoice Choice;
+			Choice.ChoiceText = MakeKeyedText(Key, Text);
+			Choice.NextNode = Next;
+			Choice.Tone = EDialogueTone::Neutral;
+			Choice.RequiresFlag = Requires;
+			Choice.ForbidsFlag = Forbids;
+			Choice.MinReputation = MinRep;
+			NodeRow->Choices.Add(Choice);
+			return true;
+		};
+
+		for (const FName Greeting : { TEXT("Start"), TEXT("Start_Friendly"), TEXT("Start_Rude") })
+		{
+			const FString Base = Greeting.ToString();
+
+			if (AddGatedChoice(Greeting, *(Base + TEXT(".ChoiceBulk")),
+				TEXT("Do you sell in bulk?"), TEXT("BulkDeal"),
+				TEXT("HeardMerchantName"), NAME_None, -9999))
+			{
+				bQuestDirty = true;
+			}
+
+			if (AddGatedChoice(Greeting, *(Base + TEXT(".ChoiceDiscount")),
+				TEXT("Give me a friend's discount."), TEXT("Discount"),
+				NAME_None, NAME_None, 0))
+			{
+				bQuestDirty = true;
+			}
+
+			// The original "Who are you?" reply (NextNode = WhoAreYou,
+			// no gates yet) becomes forbidden once the name is known.
+			bool bHasNameQuestion = false;
+			if (FDialogueNode* GreetRow = DialogueTable->FindRow<FDialogueNode>(
+					Greeting, TEXT("QuestRows"), false))
+			{
+				for (FDialogueChoice& Choice : GreetRow->Choices)
+				{
+					if (Choice.NextNode == TEXT("WhoAreYou"))
+					{
+						bHasNameQuestion = true;
+						if (Choice.RequiresFlag.IsNone() && Choice.ForbidsFlag.IsNone())
+						{
+							Choice.ForbidsFlag = TEXT("HeardMerchantName");
+							bQuestDirty = true;
+						}
+					}
+				}
+			}
+
+			// Greeting rows with NO name question (Start_Rude) get one —
+			// otherwise rude players could never learn the flag and the
+			// bulk quest would be locked out forever.
+			if (!bHasNameQuestion &&
+				AddGatedChoice(Greeting, *(Base + TEXT(".ChoiceWho")),
+					TEXT("Who are you?"), TEXT("WhoAreYou"),
+					NAME_None, TEXT("HeardMerchantName"), -9999))
+			{
+				bQuestDirty = true;
+			}
+		}
+
+		if (bQuestDirty)
+		{
+			UPackage* TablePackageObj = DialogueTable->GetPackage();
+			TablePackageObj->SetDirtyFlag(true);
+
+			if (!SaveDialoguePackageToDisk(TablePackageObj, DialogueTable, TablePackage))
+			{
+				UE_LOG(LogTemp, Error, TEXT("Failed to save DT_CubeMerchant after quest rows."));
+				++Failures;
+			}
+			else
+			{
+				UE_LOG(LogTemp, Display, TEXT("DT_CubeMerchant upgraded with quest beats + gated choices."));
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------------
 	// 1c) Cinematics + voice: per-row camera shots and demo voice assets.
 	//     The voice assets are silent placeholders that show the
 	//     LOCALIZATION CONVENTION: the table points at

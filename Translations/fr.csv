@@ -33,3 +33,18 @@ UReputationHudWidget,RudeFormat,Rude: {0},Impoli : {0}
 UReputationHudWidget,StandingUnknown,Still unknown around here,Encore inconnu par ici
 UReputationHudWidget,StandingKind,Known as kind,Réputé pour sa gentillesse
 UReputationHudWidget,StandingRude,Known as rude,Réputé pour son impolitesse
+LearningToCode.Dialogue.CubeMerchant,BulkDeal.Speaker,"Cube Merchant","Marchand de Cubes"
+LearningToCode.Dialogue.CubeMerchant,BulkDeal.Text,"Bulk? Ha! Six cubes for the price of five — but only for travelers who know a merchant's name. Lucky for you, you do now.","En gros ? Ha ! Six cubes pour le prix de cinq — mais seulement pour les voyageurs qui connaissent le nom d'un marchand. Heureusement pour vous, vous le connaissez maintenant."
+LearningToCode.Dialogue.CubeMerchant,BulkDeal.Choice0,"Deal — I'll take six.","Marché conclu — j'en prends six."
+LearningToCode.Dialogue.CubeMerchant,BulkDeal.Choice1,"Maybe later.","Peut-être plus tard."
+LearningToCode.Dialogue.CubeMerchant,BulkDone.Speaker,"Cube Merchant","Marchand de Cubes"
+LearningToCode.Dialogue.CubeMerchant,BulkDone.Text,"Six cubes, five prices. A pleasure doing business, spacer — tell your friends.","Six cubes, cinq prix. Un plaisir de faire affaire, voyageur — dites-le à vos amis."
+LearningToCode.Dialogue.CubeMerchant,Discount.Speaker,"Cube Merchant","Marchand de Cubes"
+LearningToCode.Dialogue.CubeMerchant,Discount.Text,"A discount? For a friend of the cubes — ten percent off, and no arguments.","Une réduction ? Pour un ami des cubes — dix pour cent, et pas de discussion."
+LearningToCode.Dialogue.CubeMerchant,Start.ChoiceBulk,"Do you sell in bulk?","Vendez-vous en gros ?"
+LearningToCode.Dialogue.CubeMerchant,Start.ChoiceDiscount,"Give me a friend's discount.","Faites-moi l'amitié d'une réduction."
+LearningToCode.Dialogue.CubeMerchant,Start_Friendly.ChoiceBulk,"Do you sell in bulk?","Vendez-vous en gros ?"
+LearningToCode.Dialogue.CubeMerchant,Start_Friendly.ChoiceDiscount,"Give me a friend's discount.","Faites-moi l'amitié d'une réduction."
+LearningToCode.Dialogue.CubeMerchant,Start_Rude.ChoiceBulk,"Do you sell in bulk?","Vendez-vous en gros ?"
+LearningToCode.Dialogue.CubeMerchant,Start_Rude.ChoiceDiscount,"Give me a friend's discount.","Faites-moi l'amitié d'une réduction."
+LearningToCode.Dialogue.CubeMerchant,Start_Rude.ChoiceWho,"Who are you?","Qui êtes-vous ?"
