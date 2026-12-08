@@ -77,31 +77,29 @@ void ALearningToCodeGameMode::PostLogin(APlayerController* NewPlayer)
 	}
 }
 
-void ALearningToCodeGameMode::RecordReputationChange(ALearningToCodePlayerState* Player, EDialogueTone Tone)
+void ALearningToCodeGameMode::RecordReputationChange(ALearningToCodePlayerState* Player, int32 Delta)
 {
-	if (Player == nullptr || ReputationSave == nullptr || Tone == EDialogueTone::Neutral)
+	if (Player == nullptr || ReputationSave == nullptr || Delta == 0)
 	{
 		return; // neutral replies are free
 	}
 
 	FReputationEntry& Entry = ReputationSave->FindOrAddEntry(Player->GetPlayerName());
 
-	if (Tone == EDialogueTone::Friendly)
+	if (Delta > 0)
 	{
-		Entry.FriendlyPoints++;
+		Entry.FriendlyPoints += Delta;
 	}
 	else // Rude
 	{
-		Entry.RudePoints++;
+		Entry.RudePoints += -Delta;
 	}
 
 	// Keep the live PlayerState in sync (replicates to all clients).
 	Player->SetReputationFromSave(Entry.FriendlyPoints, Entry.RudePoints);
 
-	UE_LOG(LogTemp, Display, TEXT("Reputation: '%s' picked %s — now %d friendly / %d rude."),
-		*Player->GetPlayerName(),
-		Tone == EDialogueTone::Friendly ? TEXT("FRIENDLY") : TEXT("RUDE"),
-		Entry.FriendlyPoints, Entry.RudePoints);
+	UE_LOG(LogTemp, Display, TEXT("Reputation: '%s' picked %+d — now %d friendly / %d rude."),
+		*Player->GetPlayerName(), Delta, Entry.FriendlyPoints, Entry.RudePoints);
 
 	SaveReputationToDisk();
 }

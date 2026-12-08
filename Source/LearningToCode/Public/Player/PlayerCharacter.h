@@ -1,4 +1,4 @@
-// PlayerCharacter.h
+﻿// PlayerCharacter.h
 // The "player" in this game: a cube you can see, walk around with WASD,
 // and look around with the mouse.
 //

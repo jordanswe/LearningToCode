@@ -1,4 +1,4 @@
-// CreateDialogueContentCommandlet.h
+﻿// CreateDialogueContentCommandlet.h
 // Headless (C++) creation of the dialogue system's content:
 //
 //   1. /Game/Dialogue/DT_CubeMerchant — a DataTable of FDialogueNode rows:

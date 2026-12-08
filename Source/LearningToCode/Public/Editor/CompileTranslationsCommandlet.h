@@ -1,4 +1,4 @@
-// CompileTranslationsCommandlet.h
+﻿// CompileTranslationsCommandlet.h
 // The dashboard-free localization pipeline (UE 5.8 dropped the
 // Localization Dashboard plugin from the base install):
 //

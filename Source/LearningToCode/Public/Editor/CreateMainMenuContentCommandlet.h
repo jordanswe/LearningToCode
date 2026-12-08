@@ -1,4 +1,4 @@
-// CreateMainMenuContentCommandlet.h
+﻿// CreateMainMenuContentCommandlet.h
 // A one-shot editor tool that creates the two assets the main menu needs:
 //
 //   1. /Game/UI/WBP_MainMenu      — editable Widget Blueprint (parented to

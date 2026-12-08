@@ -1,4 +1,4 @@
-// DialogueWidget.h
+﻿// DialogueWidget.h
 // The Mass Effect style dialogue UI:
 //
 //   - bottom panel : who is speaking + what they just said
@@ -72,7 +72,9 @@ public:
 	ALearningToCodePlayerController* OwningController = nullptr;
 
 	// Begin the conversation at the given row of the table.
-	void StartDialogue(UDataTable* InTable, FName InStartNode);
+	// SpeakingNPC is the actor we're talking to — the camera director
+	// frames its shots around it.
+	void StartDialogue(UDataTable* InTable, FName InStartNode, AActor* InSpeakingNPC);
 
 	// Re-display the current beat — used after a language switch so the
 	// on-screen text re-resolves through the new culture immediately.
@@ -118,6 +120,9 @@ private:
 
 	// The row currently displayed (for ReloadCurrentNode).
 	FName CurrentRowName;
+
+	// Who we're talking to (weak: the NPC could be destroyed mid-chat).
+	TWeakObjectPtr<AActor> SpeakingNPC;
 
 	// The choices of the node currently displayed.
 	TArray<FDialogueChoice> CurrentChoices;

@@ -39,17 +39,46 @@ public:
 	// Client RPC: after the server validates an interaction with an NPC
 	// that has a Conversation, it tells THIS player's client to open the
 	// dialogue wheel. Only the interacting player ever sees it.
+	// SpeakingNPC is the actor being talked to — the camera director frames
+	// its shots around it.
 	UFUNCTION(Client, Reliable)
-	void ClientOpenDialogue(UDataTable* ConversationTable, FName StartNode);
+	void ClientOpenDialogue(UDataTable* ConversationTable, FName StartNode, AActor* SpeakingNPC);
 
 	// Open the wheel locally. Used by the RPC above AND by the
 	// StartDialogue exec command below.
-	void OpenDialogue(UDataTable* ConversationTable, FName StartNode);
+	void OpenDialogue(UDataTable* ConversationTable, FName StartNode, AActor* SpeakingNPC);
 
 	// Close the wheel and restore game input. The widget calls this when
 	// the player picks an ending.
 	UFUNCTION(BlueprintCallable)
 	void CloseDialogue();
+
+	// ----- Cinematic camera shots (per dialogue row, see EDialogueShot) -----
+
+	// Cut to this beat's camera: an exact CameraLocation/CameraLookAt
+	// pasted from the editor if the row has one, otherwise the framed
+	// preset from the Shot enum. Cuts are INSTANT (0.0s blend) — eased
+	// blends looked like a drone on rails; real film edits are hard cuts.
+	void ApplyDialogueShot(const FDialogueNode& Node, const AActor* SpeakingNPC);
+
+	// Hand the camera back to the pawn (dialogue closed / Player Camera shot).
+	void RestoreGameCamera();
+
+	// Stage the player: snap the pawn to an exact spot AND rotation for a
+	// beat (server-authoritative so everyone sees it). The first snap of a
+	// conversation remembers where the player stood; CloseDialogue puts
+	// them back there.
+	void StagePlayerAt(const FVector& Location, const FRotator& Rotation);
+
+	// Stage the NPC the same way (it is server-owned, so the move goes
+	// through a Server RPC). Also restored on CloseDialogue.
+	void StageNPCAt(AActor* NPC, const FVector& Location, const FRotator& Rotation);
+
+	// Hide every OTHER player's cube while the conversation runs, so
+	// wandering teammates don't block the shot. Local cosmetic only —
+	// the others can still see you.
+	void HideOtherPlayers();
+	void UnhideOtherPlayers();
 
 	// True while a conversation is open. The pawn checks this to freeze
 	// movement and look input, Mass Effect style.
@@ -68,10 +97,11 @@ public:
 	UFUNCTION(Exec)
 	void SetLanguage(const FString& CultureCode);
 
-	// The dialogue widget calls this when the player picks a Friendly or
-	// Rude reply. We forward to the PlayerState's Server RPC, so the
-	// server (not the client!) decides the reputation numbers.
-	void ReportDialogueTone(EDialogueTone Tone);
+	// The dialogue widget calls this when the player picks a reply whose
+	// row carries a ReputationChange number (+N nice / -N rude). We
+	// forward to the PlayerState's Server RPC, so the server (not the
+	// client!) decides the reputation numbers.
+	void ReportReputationChange(int32 Delta);
 
 private:
 	// The wheel's widget class: WBP_DialogueWheel if it exists,
@@ -82,4 +112,36 @@ private:
 	// The conversation currently on screen (null = none).
 	UPROPERTY()
 	TObjectPtr<UDialogueWidget> ActiveDialogueWidget;
+
+	// The reputation HUD for the local player (null on remote players).
+	UPROPERTY()
+	TObjectPtr<class UReputationHudWidget> ActiveReputationHud;
+
+	// The virtual camera we spawn for dialogue shots (created on first
+	// use, hidden when the conversation ends).
+	UPROPERTY()
+	TObjectPtr<class ACameraActor> DialogueCameraActor;
+
+	// Server RPC: moves OUR pawn to an exact spot + rotation (player staging).
+	UFUNCTION(Server, Reliable)
+	void ServerSnapPawnTo(const FVector& Location, const FRotator& Rotation);
+
+	// Server RPC: moves the staged NPC (the NPC is server-owned, so a
+	// client can't just move it itself).
+	UFUNCTION(Server, Reliable)
+	void ServerStageActor(AActor* ActorToMove, const FTransform& NewTransform);
+
+	// Where the player stood when staging first moved them (restored on
+	// CloseDialogue).
+	FVector DialogueReturnLocation = FVector::ZeroVector;
+	FRotator DialogueReturnRotation = FRotator::ZeroRotator;
+	bool bHasDialogueReturnLocation = false;
+
+	// The NPC staging moved (if any) + its original transform, for restore.
+	TWeakObjectPtr<AActor> StagedNPC;
+	FTransform StagedNPCOriginalTransform;
+
+	// Other players hidden for the shot (restored on CloseDialogue).
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> HiddenForDialogueActors;
 };

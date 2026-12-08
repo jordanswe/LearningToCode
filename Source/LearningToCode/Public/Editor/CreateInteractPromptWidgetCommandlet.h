@@ -1,4 +1,4 @@
-// CreateInteractPromptWidgetCommandlet.h
+﻿// CreateInteractPromptWidgetCommandlet.h
 // A one-shot editor tool that creates the EDITABLE Widget Blueprint asset
 // "/Game/UI/WBP_InteractPrompt" — parented to our C++ UInteractPromptWidget,
 // with a centered TextBlock named "PromptTextBlock" in its designer tree.

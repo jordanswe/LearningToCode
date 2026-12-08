@@ -1,4 +1,4 @@
-// MenuPlayerController.h
+﻿// MenuPlayerController.h
 // PlayerController for the main menu map: shows the menu widget and the
 // mouse cursor. The menu itself (WBP_MainMenu) is editable; this class just
 // puts it on screen.

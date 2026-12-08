@@ -1,4 +1,4 @@
-// MainMenuWidget.h
+﻿// MainMenuWidget.h
 // The main menu UI. Its designer tree lives in WBP_MainMenu (double-click
 // to restyle); this C++ class wires the buttons to the GameInstance's
 // host/join logic and shows session status.

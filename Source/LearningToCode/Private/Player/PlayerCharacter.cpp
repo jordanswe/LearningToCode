@@ -7,6 +7,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dialogue/DialogueConversation.h" // the per-NPC conversation asset
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -226,13 +227,16 @@ void APlayerCharacter::ServerInteract_Implementation(AActor* TargetNPC)
 	// RPC — only the interacting player sees the result.
 	if (ALearningToCodePlayerController* PC = Cast<ALearningToCodePlayerController>(GetController()))
 	{
-		if (NPC->Conversation)
+		if (NPC->Dialogue && NPC->Dialogue->ConversationTable)
 		{
-			// The NPC has a conversation: pop the dialogue wheel on this
-			// player's screen (local UI — other players don't see it).
-			// Reputation decides the greeting: kind regulars get the warm
-			// row, rude ones the cold row (see ANPC::PickStartNodeForPlayer).
-			PC->ClientOpenDialogue(NPC->Conversation, NPC->PickStartNodeForPlayer(GetController()));
+			// The NPC has a conversation asset: pop the dialogue wheel on
+			// this player's screen (local UI — other players don't see it).
+			// Reputation decides the greeting row (see the asset's
+			// PickStartNodeForPlayer).
+			PC->ClientOpenDialogue(
+				NPC->Dialogue->ConversationTable,
+				NPC->Dialogue->PickStartNodeForPlayer(GetController()),
+				NPC);
 		}
 		else
 		{

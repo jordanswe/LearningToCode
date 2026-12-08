@@ -13,13 +13,13 @@ void ALearningToCodePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProp
 	DOREPLIFETIME(ALearningToCodePlayerState, RudePoints);
 }
 
-void ALearningToCodePlayerState::ServerReportDialogueTone_Implementation(EDialogueTone Tone)
+void ALearningToCodePlayerState::ServerReportReputationChange_Implementation(int32 Delta)
 {
 	// Runs on the server. Hand the bookkeeping to the GameMode, which
 	// also persists it to disk.
 	if (ALearningToCodeGameMode* GameMode = GetWorld()->GetAuthGameMode<ALearningToCodeGameMode>())
 	{
-		GameMode->RecordReputationChange(this, Tone);
+		GameMode->RecordReputationChange(this, Delta);
 	}
 }
 

@@ -1,4 +1,4 @@
-// InteractPromptWidget.h
+﻿// InteractPromptWidget.h
 // The little "Press E to Interact" label that floats above an NPC.
 //
 // It is built 100% in C++ (no .uasset needed to work), BUT it is a normal

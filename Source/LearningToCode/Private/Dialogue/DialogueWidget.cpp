@@ -14,9 +14,17 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/DataTable.h"
+#include "Engine/Engine.h"            // GEngine (for the TTS subsystem)
 #include "Input/Events.h"
 #include "InputCoreTypes.h" // EKeys (the named key constants)
+#include "Internationalization/Culture.h" // FCulture::GetName (voice lookup)
+#include "Internationalization/Internationalization.h" // current culture (voice lookup)
+#include "Kismet/GameplayStatics.h"  // PlaySound2D (human voice lines)
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "Player/LearningToCodePlayerController.h"
+#include "Sound/SoundBase.h"
+#include "TextToSpeechEngineSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "UDialogueWidget"
 
@@ -25,6 +33,95 @@ namespace DialogueWheel
 	// Minimum width of a reply bar (the label reserves this, so all bars
 	// come out the same width regardless of text length).
 	constexpr float BarMinWidth = 640.f;
+
+	// The voice channel dialogue speaks on (TextToSpeech plugin — on
+	// Windows this is the system speech engine, so every machine has
+	// voices, including French ones for SetLanguage fr).
+	const FName VoiceChannel(TEXT("Dialogue"));
+
+	// Fetch the TTS subsystem, creating + activating our channel the
+	// first time anyone asks for it.
+	UTextToSpeechEngineSubsystem* GetVoice()
+	{
+		UTextToSpeechEngineSubsystem* Tts = GEngine
+			? GEngine->GetEngineSubsystem<UTextToSpeechEngineSubsystem>()
+			: nullptr;
+
+		if (Tts && !Tts->DoesChannelExist(VoiceChannel))
+		{
+			Tts->AddDefaultChannel(VoiceChannel);
+			Tts->ActivateChannel(VoiceChannel);
+		}
+		return Tts;
+	}
+
+	// Find the voice recording for the CURRENT language. Convention: the
+	// table points at the unlocalized asset (/Game/Voice/Merchant/Line);
+	// we first try the same asset inside a culture subfolder
+	// (/Game/Voice/Merchant/fr/Line) and fall back to the original.
+	// Translators just drop recordings next to the originals — the table
+	// never changes.
+	USoundBase* ResolveLocalizedVoice(const TSoftObjectPtr<USoundWave>& Voice)
+	{
+		if (Voice.IsNull())
+		{
+			return nullptr;
+		}
+
+		const FSoftObjectPath Path = Voice.ToSoftObjectPath();
+		const FString PackageName = Path.GetLongPackageName();
+		const FString AssetName = Path.GetAssetName();
+
+		if (PackageName.IsEmpty() || AssetName.IsEmpty())
+		{
+			return nullptr;
+		}
+
+		const FString Culture = FInternationalization::Get().GetCurrentCulture()->GetName();
+
+		USoundBase* Sound = nullptr;
+		if (!Culture.IsEmpty())
+		{
+			const FString LocalizedPackage =
+				FPaths::GetPath(PackageName) / Culture / FPaths::GetCleanFilename(PackageName);
+
+			if (FPackageName::DoesPackageExist(LocalizedPackage))
+			{
+				Sound = LoadObject<USoundBase>(
+					nullptr, *(LocalizedPackage + TEXT(".") + AssetName));
+
+				if (Sound)
+				{
+					UE_LOG(LogTemp, Display, TEXT("Voice: localized line '%s' (culture %s)."),
+						*LocalizedPackage, *Culture);
+				}
+			}
+		}
+
+		if (Sound == nullptr)
+		{
+			Sound = Voice.LoadSynchronous();
+		}
+		return Sound;
+	}
+
+	// Speak one line: a human recording wins; text-to-speech is the
+	// fallback for lines nobody has voiced yet.
+	void SpeakLine(UObject* WorldContextObject, const FText& Line,
+		const TSoftObjectPtr<USoundWave>& Voice)
+	{
+		if (USoundBase* Sound = ResolveLocalizedVoice(Voice))
+		{
+			UGameplayStatics::PlaySound2D(WorldContextObject, Sound);
+			return;
+		}
+
+		if (UTextToSpeechEngineSubsystem* Tts = GetVoice())
+		{
+			const FString Spoken = Line.ToString(); // localized display string
+			Tts->SpeakOnChannel(VoiceChannel, Spoken);
+		}
+	}
 
 	// Segment background colors per tone.
 	FLinearColor ToneColor(EDialogueTone Tone)
@@ -69,9 +166,10 @@ void UDialogueWidget::NativeOnInitialized()
 	}
 }
 
-void UDialogueWidget::StartDialogue(UDataTable* InTable, FName InStartNode)
+void UDialogueWidget::StartDialogue(UDataTable* InTable, FName InStartNode, AActor* InSpeakingNPC)
 {
 	ConversationTable = InTable;
+	SpeakingNPC = InSpeakingNPC;
 	ShowNode(InStartNode);
 }
 
@@ -125,6 +223,25 @@ void UDialogueWidget::ShowNode(FName RowName)
 	{
 		NpcTextBlock->SetText(Node->Text);
 	}
+
+	// Cinematic: stage the actors first (so an exact camera catches them
+	// in the right spots), then cut to this beat's shot.
+	if (OwningController)
+	{
+		if (Node->bUsePlayerLocation)
+		{
+			OwningController->StagePlayerAt(Node->PlayerLocation, Node->PlayerRotation);
+		}
+		if (Node->bUseNPCLocation)
+		{
+			OwningController->StageNPCAt(SpeakingNPC.Get(), Node->NPCLocation, Node->NPCRotation);
+		}
+		OwningController->ApplyDialogueShot(*Node, SpeakingNPC.Get());
+	}
+
+	// Voice the line: human recording if one exists for this language,
+	// otherwise the text-to-speech voice (also localized).
+	DialogueWheel::SpeakLine(this, Node->Text, Node->VoiceLine);
 
 	BuildWheel(*Node);
 }
@@ -266,16 +383,20 @@ void UDialogueWidget::HandleChoiceSelected(int32 Index)
 
 	const FDialogueChoice& Choice = CurrentChoices[Index];
 
-	UE_LOG(LogTemp, Display, TEXT("Dialogue: player chose '%s' (tone %d)."),
-		*Choice.ChoiceText.ToString(), static_cast<int32>(Choice.Tone));
+	UE_LOG(LogTemp, Display, TEXT("Dialogue: player chose '%s' (tone %d, reputation %+d)."),
+		*Choice.ChoiceText.ToString(), static_cast<int32>(Choice.Tone), Choice.ReputationChange);
 
-	// Reputation: tell the controller what attitude we just picked. It
-	// forwards to the PlayerState's Server RPC — the server bumps the
-	// score and writes the ledger to disk.
-	if (OwningController && Choice.Tone != EDialogueTone::Neutral)
+	// Reputation: the row's ReputationChange number (+N nice / -N rude)
+	// goes to the controller, which forwards to the PlayerState's Server
+	// RPC — the server applies it and writes the ledger to disk.
+	if (OwningController && Choice.ReputationChange != 0)
 	{
-		OwningController->ReportDialogueTone(Choice.Tone);
+		OwningController->ReportReputationChange(Choice.ReputationChange);
 	}
+
+	// Voice the player's reply too (interrupts the NPC mid-sentence,
+	// Mass Effect style).
+	DialogueWheel::SpeakLine(this, Choice.ChoiceText, Choice.VoiceLine);
 
 	if (Choice.NextNode.IsNone())
 	{

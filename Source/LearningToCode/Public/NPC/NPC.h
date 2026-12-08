@@ -44,36 +44,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Interaction")
 	FText InteractPromptText;
 
-	// The conversation this NPC runs when interacted with (a DataTable of
-	// FDialogueNode rows — see ConversationTypes.h). Leave None and
-	// pressing E just prints the old "interacted" message.
+	// The conversation this NPC runs when interacted with — ONE data
+	// asset that controls everything: the line table, the reputation
+	// greetings, and their thresholds (see DialogueConversation.h).
+	// Leave None and pressing E just prints the old "interacted" message.
+	// New character? Duplicate DA_CubeMerchant and point it at a new table.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
-	TObjectPtr<UDataTable> Conversation;
-
-	// Which row of Conversation to open with.
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
-	FName DialogueStartNode;
-
-	// Reputation changes the greeting: if a player's reputation score
-	// (friendly - rude) reaches the threshold below, the NPC opens with
-	// this row instead. Leave None and the greeting never changes.
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
-	FName DialogueStartNodeFriendly;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
-	FName DialogueStartNodeRude;
-
-	// How famous for kindness / rudeness a player must be before this
-	// NPC greets them differently. Score = friendly points - rude points.
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
-	int32 FriendlyGreetingScoreThreshold = 2;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Dialogue")
-	int32 RudeGreetingScoreThreshold = -2;
-
-	// Server-side helper: which start row should THIS player see, given
-	// their reputation? (Used by PlayerCharacter's ServerInteract.)
-	FName PickStartNodeForPlayer(const AController* PlayerController) const;
+	TObjectPtr<class UDialogueConversation> Dialogue;
 
 protected:
 	virtual void BeginPlay() override;

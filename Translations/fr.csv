@@ -27,3 +27,9 @@ LearningToCode.Dialogue.CubeMerchant,Start_Rude.Text,"You. I remember your manne
 LearningToCode.Dialogue.CubeMerchant,Start_Rude.Choice0,"My apologies, merchant.","Toutes mes excuses, marchand."
 LearningToCode.Dialogue.CubeMerchant,Start_Rude.Choice1,"Out of my way, tin can.","Écarte-toi, boîte de conserve."
 LearningToCode.Dialogue.CubeMerchant,Start_Rude.Choice2,Just passing through.,Je ne fais que passer.
+UReputationHudWidget,HudHeader,REPUTATION,RÉPUTATION
+UReputationHudWidget,FriendlyFormat,Friendly: {0},Amical : {0}
+UReputationHudWidget,RudeFormat,Rude: {0},Impoli : {0}
+UReputationHudWidget,StandingUnknown,Still unknown around here,Encore inconnu par ici
+UReputationHudWidget,StandingKind,Known as kind,Réputé pour sa gentillesse
+UReputationHudWidget,StandingRude,Known as rude,Réputé pour son impolitesse

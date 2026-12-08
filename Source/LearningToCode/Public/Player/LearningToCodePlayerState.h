@@ -37,8 +37,10 @@ public:
 	// The ONLY way reputation changes: the widget tells the local
 	// controller, the controller calls this, and the body runs on the
 	// server — so no client can hand itself a saint's record.
+	// Delta comes straight from the dialogue row's ReputationChange
+	// number: positive = nice (+N friendly), negative = rude (+N rude).
 	UFUNCTION(Server, Reliable)
-	void ServerReportDialogueTone(EDialogueTone Tone);
+	void ServerReportReputationChange(int32 Delta);
 
 	// Server-only: the GameMode pushes saved numbers in when the player
 	// logs in (and keeps the pair in sync after every change).

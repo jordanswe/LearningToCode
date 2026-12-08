@@ -1,4 +1,4 @@
-// LearningToCodeGameInstance.h
+﻿// LearningToCodeGameInstance.h
 // The game instance survives level changes, so it's the right home for the
 // "host / join" session logic the main menu triggers. It uses the plain
 // online subsystem (LAN sessions — no Epic account needed).

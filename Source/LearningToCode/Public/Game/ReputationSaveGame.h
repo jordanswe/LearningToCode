@@ -1,4 +1,4 @@
-// ReputationSaveGame.h
+﻿// ReputationSaveGame.h
 // The on-disk reputation ledger, written by the server (GameMode).
 // One file holds every player the server has ever met, keyed by player
 // name — so closing the game and coming back tomorrow, the Cube Merchant

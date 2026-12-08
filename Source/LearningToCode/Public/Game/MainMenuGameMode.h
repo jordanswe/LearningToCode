@@ -1,4 +1,4 @@
-// MainMenuGameMode.h
+﻿// MainMenuGameMode.h
 // GameMode for the MainMenu map: no gameplay, no cubes — just a spectator
 // camera and the menu UI. Set as this map's GameMode Override in its World
 // Settings (the CreateMainMenuContent commandlet does that for you).

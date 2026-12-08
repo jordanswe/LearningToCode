@@ -1,4 +1,4 @@
-// CompileTranslationsCommandlet.cpp
+﻿// CompileTranslationsCommandlet.cpp
 // Translations/<culture>.csv  ->  Content/Localization/Game/<culture>/Game.locres
 // See CompileTranslationsCommandlet.h for the format.
 

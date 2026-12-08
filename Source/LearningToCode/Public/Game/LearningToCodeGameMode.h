@@ -60,10 +60,11 @@ public:
 	// A player just connected: hand them back their saved reputation.
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 
-	// The PlayerState's Server RPC lands here: bump the right counter,
-	// push the new numbers back onto the PlayerState (they replicate),
-	// and write the ledger to disk.
-	void RecordReputationChange(ALearningToCodePlayerState* Player, EDialogueTone Tone);
+	// The PlayerState's Server RPC lands here: the dialogue row's
+	// ReputationChange number (+N nice / -N rude) bumps the right counter,
+	// the new numbers go back onto the PlayerState (they replicate), and
+	// the ledger is written to disk.
+	void RecordReputationChange(ALearningToCodePlayerState* Player, int32 Delta);
 
 private:
 	// The in-memory copy of the ledger (server only).
