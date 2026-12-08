@@ -12,6 +12,7 @@
 #include "EngineUtils.h"             // TActorIterator
 #include "Internationalization/TextLocalizationManager.h" // EnableGameLocalizationPreview (SetLanguage)
 #include "NPC/NPC.h"
+#include "Player/PlayerCharacter.h" // SetDialogueAppearance on the pawn
 #include "Player/LearningToCodePlayerState.h"
 #include "TextToSpeechEngineSubsystem.h"
 #include "UI/ReputationHudWidget.h"
@@ -55,6 +56,171 @@ void ALearningToCodePlayerController::BeginPlay()
 			Hud->AddToViewport(10);
 			ActiveReputationHud = Hud;
 		}
+	}
+
+	// ---- TEMP auto-test: -autotest ----
+	// Replays the bug report headlessly, including REAL WALKING:
+	//  3s  teleport far outside the sphere
+	//  4-7s walk toward the NPC every tick (like holding W)
+	//  8s  press E (first approach)
+	//  9s  report; 10s close; 11s press E again (post-dialogue); 12s report
+	if (IsLocalPlayerController() && FParse::Param(FCommandLine::Get(), TEXT("autotest")))
+	{
+		// NOTE: each timer needs its OWN handle — reusing one handle variable
+		// makes every SetTimer call replace the previous timer.
+		FTimerHandle AutoTestTimer, AutoTestTimer2, AutoTestTimer3, AutoTestTimer4,
+			AutoTestTimer5, AutoTestTimer6, AutoTestTimer7, AutoTestTimer0;
+
+		// t=2s: the pawn SPAWNED inside the sphere — is the state seeded?
+		GetWorldTimerManager().SetTimer(AutoTestTimer0,
+			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
+			{
+				ALearningToCodePlayerController* PC = Weak.Get();
+				if (PC == nullptr)
+				{
+					return;
+				}
+				APlayerCharacter* Pawn = PC->GetPawn<APlayerCharacter>();
+				ANPC* Npc = nullptr;
+				for (TActorIterator<ANPC> It(PC->GetWorld()); It; ++It)
+				{
+					Npc = *It;
+					break;
+				}
+				UE_LOG(LogTemp, Display,
+					TEXT("AutoTest: [spawn-inside] server-overlap=%s | client-target=%s"),
+					(Npc && Pawn && Npc->IsPawnOverlapping(Pawn)) ? TEXT("YES") : TEXT("NO"),
+					(Pawn && Pawn->HasInteractTarget()) ? TEXT("SET") : TEXT("NULL"));
+			}, 2.f, false);
+
+		// t=3s: teleport the pawn 700cm +X of the NPC, facing it.
+		GetWorldTimerManager().SetTimer(AutoTestTimer,
+			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
+			{
+				if (ALearningToCodePlayerController* PC = Weak.Get())
+				{
+					for (TActorIterator<ANPC> It(PC->GetWorld()); It; ++It)
+					{
+						const FVector Start = It->GetActorLocation() + FVector(400.f, 0.f, 0.f);
+						PC->ServerSnapPawnTo(Start, FRotator(0.f, 180.f, 0.f));
+						UE_LOG(LogTemp, Display, TEXT("AutoTest: pawn teleported to %s (outside sphere)"),
+							*Start.ToString());
+						break;
+					}
+				}
+			}, 3.f, false);
+
+		// t=4s..7s: walk toward the NPC (simulates holding W).
+		GetWorldTimerManager().SetTimer(AutoTestTimer2,
+			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
+			{
+				if (ALearningToCodePlayerController* PC = Weak.Get())
+				{
+					if (APawn* Pawn = PC->GetPawn())
+					{
+						for (TActorIterator<ANPC> It(PC->GetWorld()); It; ++It)
+						{
+							const FVector Dir = (It->GetActorLocation() - Pawn->GetActorLocation()).GetSafeNormal2D();
+							Pawn->AddMovementInput(Dir, 1.f);
+							break;
+						}
+					}
+				}
+			}, 0.02f, true);
+		// stop walking after 3 seconds (capture the handle BY VALUE — the
+		// local variable is gone by the time this fires)
+		GetWorldTimerManager().SetTimer(AutoTestTimer3,
+			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this), WalkTimer = AutoTestTimer2]()
+			{
+				if (ALearningToCodePlayerController* PC = Weak.Get())
+				{
+					FTimerHandle HandleToClear = WalkTimer;
+					PC->GetWorldTimerManager().ClearTimer(HandleToClear);
+				}
+			}, 7.f, false);
+
+		// t=8s: first-approach E press.
+		GetWorldTimerManager().SetTimer(AutoTestTimer4,
+			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
+			{
+				ALearningToCodePlayerController* PC = Weak.Get();
+				if (PC == nullptr)
+				{
+					return;
+				}
+				APlayerCharacter* Pawn = PC->GetPawn<APlayerCharacter>();
+				ANPC* Npc = nullptr;
+				for (TActorIterator<ANPC> It(PC->GetWorld()); It; ++It)
+				{
+					Npc = *It;
+					break;
+				}
+
+				UE_LOG(LogTemp, Display,
+					TEXT("AutoTest: [walk-in] pawn at %s | server-overlap=%s | client-target=%s"),
+					Pawn ? *Pawn->GetActorLocation().ToString() : TEXT("NULL"),
+					(Npc && Pawn && Npc->IsPawnOverlapping(Pawn)) ? TEXT("YES") : TEXT("NO"),
+					(Pawn && Pawn->HasInteractTarget()) ? TEXT("SET") : TEXT("NULL"));
+
+				if (Pawn)
+				{
+					UE_LOG(LogTemp, Display, TEXT("AutoTest: pressing E (first approach)"));
+					Pawn->Interact();
+				}
+			}, 8.f, false);
+
+		GetWorldTimerManager().SetTimer(AutoTestTimer5,
+			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
+			{
+				if (ALearningToCodePlayerController* PC = Weak.Get())
+				{
+					UE_LOG(LogTemp, Display, TEXT("AutoTest: after first E, dialogue open = %s — closing"),
+						PC->IsDialogueOpen() ? TEXT("YES") : TEXT("NO"));
+					if (PC->IsDialogueOpen())
+					{
+						PC->CloseDialogue();
+					}
+				}
+			}, 9.f, false);
+
+		GetWorldTimerManager().SetTimer(AutoTestTimer6,
+			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
+			{
+				ALearningToCodePlayerController* PC = Weak.Get();
+				if (PC == nullptr)
+				{
+					return;
+				}
+				APlayerCharacter* Pawn = PC->GetPawn<APlayerCharacter>();
+				ANPC* Npc = nullptr;
+				for (TActorIterator<ANPC> It(PC->GetWorld()); It; ++It)
+				{
+					Npc = *It;
+					break;
+				}
+
+				UE_LOG(LogTemp, Display,
+					TEXT("AutoTest: [post-dialogue] pawn at %s | server-overlap=%s | client-target=%s"),
+					Pawn ? *Pawn->GetActorLocation().ToString() : TEXT("NULL"),
+					(Npc && Pawn && Npc->IsPawnOverlapping(Pawn)) ? TEXT("YES") : TEXT("NO"),
+					(Pawn && Pawn->HasInteractTarget()) ? TEXT("SET") : TEXT("NULL"));
+
+				if (Pawn)
+				{
+					UE_LOG(LogTemp, Display, TEXT("AutoTest: pressing E (post-dialogue)"));
+					Pawn->Interact();
+				}
+			}, 11.f, false);
+
+		GetWorldTimerManager().SetTimer(AutoTestTimer7,
+			[Weak = TWeakObjectPtr<ALearningToCodePlayerController>(this)]()
+			{
+				if (ALearningToCodePlayerController* PC = Weak.Get())
+				{
+					UE_LOG(LogTemp, Display, TEXT("AutoTest: after post-dialogue E, dialogue open = %s"),
+						PC->IsDialogueOpen() ? TEXT("YES") : TEXT("NO"));
+				}
+			}, 12.f, false);
 	}
 }
 
@@ -103,6 +269,7 @@ void ALearningToCodePlayerController::OpenDialogue(
 	Wheel->StartDialogue(ConversationTable, StartNode, SpeakingNPC);
 	Wheel->AddToViewport(20);
 	ActiveDialogueWidget = Wheel;
+	ActiveDialogueNPC = SpeakingNPC;
 
 	// Keep wandering teammates out of the shot (local cosmetic choice).
 	HideOtherPlayers();
@@ -137,11 +304,10 @@ void ALearningToCodePlayerController::CloseDialogue()
 		Tts->StopSpeakingOnChannel(TEXT("Dialogue"));
 	}
 
-	// Hand the camera back to the pawn.
-	RestoreGameCamera();
-
 	// If staging moved the player around for the shots, put them back
-	// exactly where they walked up to the NPC (spot AND rotation).
+	// exactly where they walked up to the NPC (spot AND rotation) —
+	// BEFORE the camera hands back, so the cut lands on the final
+	// framing instead of chasing a teleporting pawn.
 	if (bHasDialogueReturnLocation)
 	{
 		ServerSnapPawnTo(DialogueReturnLocation, DialogueReturnRotation);
@@ -155,8 +321,24 @@ void ALearningToCodePlayerController::CloseDialogue()
 		StagedNPC = nullptr;
 	}
 
+	// Hand the camera back to the pawn with an INSTANT cut — the same
+	// film language as the dialogue shots. The old 0.4s eased glide read
+	// like a drone flying back to its rig: real edits just cut.
+	RestoreGameCamera();
+
 	// Teammates come back on screen.
 	UnhideOtherPlayers();
+
+	// And both actors get their plain cubes back.
+	if (APlayerCharacter* MyCube = GetPawn<APlayerCharacter>())
+	{
+		MyCube->ClearDialogueAppearance();
+	}
+	if (ANPC* Npc = Cast<ANPC>(ActiveDialogueNPC.Get()))
+	{
+		Npc->ClearDialogueAppearance();
+	}
+	ActiveDialogueNPC = nullptr;
 
 	// Back to pure game input: cursor hidden, mouse re-captured, so the
 	// camera responds to the mouse again immediately.
@@ -350,6 +532,21 @@ void ALearningToCodePlayerController::UnhideOtherPlayers()
 	HiddenForDialogueActors.Reset();
 }
 
+void ALearningToCodePlayerController::ApplyDialogueAppearance(const FDialogueNode& Node, AActor* SpeakingNPC)
+{
+	// The player's body for this beat.
+	if (APlayerCharacter* MyCube = GetPawn<APlayerCharacter>())
+	{
+		MyCube->SetDialogueAppearance(Node.PlayerModel, Node.PlayerAnimation, Node.PlayerModelTint);
+	}
+
+	// The NPC's body for this beat.
+	if (ANPC* Npc = Cast<ANPC>(SpeakingNPC))
+	{
+		Npc->SetDialogueAppearance(Node.NPCModel, Node.NPCAnimation, Node.NPCModelTint);
+	}
+}
+
 void ALearningToCodePlayerController::RestoreGameCamera()
 {
 	if (DialogueCameraActor == nullptr)
@@ -357,7 +554,9 @@ void ALearningToCodePlayerController::RestoreGameCamera()
 		return; // never left the pawn — nothing to hand back
 	}
 
-	SetViewTargetWithBlend(GetPawn(), 0.4f, EViewTargetBlendFunction::VTBlend_EaseInOut, 0.2f);
+	// INSTANT cut back (blend time 0) — an eased glide back to the chase
+	// camera looked like a robot arm returning to home position.
+	SetViewTargetWithBlend(GetPawn(), 0.f);
 	// The camera actor stays hidden in the world for the next conversation.
 }
 

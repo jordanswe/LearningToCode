@@ -237,6 +237,10 @@ void UDialogueWidget::ShowNode(FName RowName)
 			OwningController->StageNPCAt(SpeakingNPC.Get(), Node->NPCLocation, Node->NPCRotation);
 		}
 		OwningController->ApplyDialogueShot(*Node, SpeakingNPC.Get());
+
+		// Model swap + talking animation for this beat (looped while the
+		// line is on screen).
+		OwningController->ApplyDialogueAppearance(*Node, SpeakingNPC.Get());
 	}
 
 	// Voice the line: human recording if one exists for this language,

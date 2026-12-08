@@ -80,6 +80,11 @@ public:
 	void HideOtherPlayers();
 	void UnhideOtherPlayers();
 
+	// Swap the player's and the NPC's bodies for this beat's models and
+	// start their talking animations (see FDialogueNode's Model fields).
+	// Local cosmetic; CloseDialogue puts both cubes back.
+	void ApplyDialogueAppearance(const FDialogueNode& Node, AActor* SpeakingNPC);
+
 	// True while a conversation is open. The pawn checks this to freeze
 	// movement and look input, Mass Effect style.
 	bool IsDialogueOpen() const { return ActiveDialogueWidget != nullptr; }
@@ -144,4 +149,7 @@ private:
 	// Other players hidden for the shot (restored on CloseDialogue).
 	UPROPERTY()
 	TArray<TObjectPtr<AActor>> HiddenForDialogueActors;
+
+	// Who we're talking to (for restoring their cube on CloseDialogue).
+	TWeakObjectPtr<AActor> ActiveDialogueNPC;
 };

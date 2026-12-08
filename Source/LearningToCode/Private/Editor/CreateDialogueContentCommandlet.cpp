@@ -6,9 +6,11 @@
 
 #if WITH_EDITOR
 
+#include "Animation/AnimSequenceBase.h"
 #include "Dialogue/ConversationTypes.h"
 #include "Dialogue/DialogueConversation.h"
 #include "Dialogue/DialogueWidget.h"
+#include "Engine/SkeletalMesh.h"
 #include "NPC/NPC.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -90,6 +92,19 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 	Super::Main(Params);
 
 	int32 Failures = 0;
+
+	//=================================================================================
+	// 0) Debug: which way does the mannequin mesh face? The THIN axis of
+	//    its bounding box is front-to-back (a person is ~30cm deep, ~60cm
+	//    wide, ~180cm tall).
+	//=================================================================================
+	if (USkeletalMesh* Manny = LoadObject<USkeletalMesh>(nullptr,
+		TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple")))
+	{
+		const FBoxSphereBounds Bounds = Manny->GetBounds();
+		UE_LOG(LogTemp, Display, TEXT("Manny bounds: X=%.0f Y=%.0f Z=%.0f (thin axis = facing)"),
+			Bounds.BoxExtent.X, Bounds.BoxExtent.Y, Bounds.BoxExtent.Z);
+	}
 
 	//=================================================================================
 	// 1) The conversation data: /Game/Dialogue/DT_CubeMerchant
@@ -307,6 +322,38 @@ int32 UCreateDialogueContentCommandlet::Main(const FString& Params)
 					Choice.ReputationChange = Desired;
 					bCinematicsDirty = true;
 				}
+			}
+		}
+
+		// Demo: during conversations BOTH become the UE5 mannequin, the
+		// NPC dyed red so it's obvious who is who, and everyone loops the
+		// unarmed idle animation while their line is on screen. Swap in
+		// your own models/animations per row in the table — no C++.
+		const TSoftObjectPtr<USkeletalMesh> MannyMesh(FSoftObjectPath(
+			TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple")));
+		const TSoftObjectPtr<UAnimSequenceBase> IdleAnim(FSoftObjectPath(
+			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle")));
+		const FLinearColor NpcRed(0.8f, 0.05f, 0.05f, 1.f);
+
+		for (const TPair<FName, uint8*>& RowPair : DialogueTable->GetRowMap())
+		{
+			FDialogueNode* Row = reinterpret_cast<FDialogueNode*>(RowPair.Value);
+			if (Row == nullptr)
+			{
+				continue;
+			}
+
+			if (Row->PlayerModel != MannyMesh || Row->NPCModel != MannyMesh ||
+				Row->PlayerAnimation != IdleAnim || Row->NPCAnimation != IdleAnim ||
+				Row->NPCModelTint != NpcRed)
+			{
+				Row->PlayerModel = MannyMesh;
+				Row->PlayerAnimation = IdleAnim;
+				Row->PlayerModelTint = FLinearColor::White;
+				Row->NPCModel = MannyMesh;
+				Row->NPCAnimation = IdleAnim;
+				Row->NPCModelTint = NpcRed;
+				bCinematicsDirty = true;
 			}
 		}
 

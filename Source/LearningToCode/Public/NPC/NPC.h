@@ -24,6 +24,8 @@ class UStaticMeshComponent;
 class USphereComponent;
 class UWidgetComponent;
 class UDataTable;
+class USkeletalMesh;
+class UAnimSequenceBase;
 
 UCLASS()
 class LEARNINGTOCODE_API ANPC : public AActor
@@ -61,7 +63,30 @@ protected:
 	// resizes LIVE while you scrub the number.
 	virtual void OnConstruction(const FTransform& Transform) override;
 
-	// The visible cube body (solid — players bump into it).
+	// The visible body: a SKELETAL mesh (defaults to the UE5 mannequin).
+	// Pick any skeletal mesh here — the IdleAnimation below loops under it.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "NPC|Visual")
+	TObjectPtr<class USkeletalMeshComponent> BodyMesh;
+
+	// The idle animation that loops forever under the body (default:
+	// MM_Idle from the mannequin pack). Pick any AnimSequence.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Visual")
+	TSoftObjectPtr<class UAnimSequenceBase> IdleAnimation;
+
+	// Recolors the body (the mannequin's "Color" parameter multiplies the
+	// textures). Default red so the NPC is instantly told from players.
+	// White = the model's own colors.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Visual")
+	FLinearColor BodyTint = FLinearColor(0.8f, 0.05f, 0.05f, 1.f);
+
+	// Which way THIS mesh points, relative to the actor's forward.
+	// SKM_Manny_Simple faces +Y, so -90 turns it forward. If the model
+	// ends up looking BACKWARD, set 90 instead.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC|Visual")
+	float BodyFacingYaw = -90.f;
+
+	// The old cube body — kept for compatibility but hidden in game while
+	// the skeletal body is shown.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "NPC|Visual")
 	UStaticMeshComponent* CubeMesh;
 
@@ -98,4 +123,27 @@ private:
 public:
 	// Server-side check: is this pawn currently inside our trigger?
 	bool IsPawnOverlapping(const APawn* Pawn) const;
+
+	// Re-runs the begin-overlap logic for pawns already inside the sphere
+	// (their BEGIN event fired before our handlers were listening).
+	void SeedInteractionOverlaps();
+
+	FTimerHandle SeedOverlapsTimer;
+
+	// ----- Dialogue appearance (model swap + talking animation) -----
+	// A dialogue row can swap the body's model/animation/tint for its
+	// beat; ClearDialogueAppearance restores the defaults above.
+	void SetDialogueAppearance(const TSoftObjectPtr<USkeletalMesh>& Model,
+		const TSoftObjectPtr<UAnimSequenceBase>& Animation,
+		const FLinearColor& Tint);
+
+	// Back to the default body + idle + tint.
+	void ClearDialogueAppearance();
+
+private:
+	// Paints the body with a tint (dynamic material instance on slot 0).
+	void ApplyBodyTint(const FLinearColor& Tint);
+
+	// The mesh the constructor loaded (restored when a dialogue ends).
+	TWeakObjectPtr<USkeletalMesh> DefaultBodyMesh;
 };

@@ -1,4 +1,4 @@
-﻿// PlayerCharacter.h
+// PlayerCharacter.h
 // The "player" in this game: a cube you can see, walk around with WASD,
 // and look around with the mouse.
 //
@@ -17,6 +17,8 @@
 // Forward declarations: the .cpp includes the real headers, this just lets
 // the compiler know these class names exist (faster compile times).
 class UStaticMeshComponent;
+class USkeletalMesh;
+class UAnimSequenceBase;
 class USpringArmComponent;
 class UCameraComponent;
 class ANPC;
@@ -50,6 +52,13 @@ public:
 	// Remember / forget which NPC the local player is standing in the
 	// trigger of. Set by ANPC when the local pawn enters/leaves its sphere.
 	void SetInteractTarget(ANPC* NewTarget);
+
+	// TEMP debug: does the client side currently have an E-target?
+	bool HasInteractTarget() const { return CurrentInteractTarget.IsValid(); }
+
+	// "Interact" action (the E key) was pressed. Public so the auto-test
+	// can simulate a keypress.
+	void Interact();
 	void ClearInteractTarget(ANPC* OldTarget);
 
 protected:
@@ -88,6 +97,41 @@ protected:
 	UFUNCTION()
 	void OnRep_CubeColor();
 
+	// ----- Dialogue appearance (model swap + talking animation) -----
+	// A dialogue row can swap the body's model/animation/tint for its
+	// beat; ClearDialogueAppearance hands control back to the AnimBP.
+public:
+	void SetDialogueAppearance(const TSoftObjectPtr<USkeletalMesh>& Model,
+		const TSoftObjectPtr<UAnimSequenceBase>& Animation,
+		const FLinearColor& Tint);
+
+	void ClearDialogueAppearance();
+
+private:
+	// The visible body: a SKELETAL mesh (the UE5 mannequin) driven by an
+	// AnimBlueprint (ABP_Unarmed) so idle/walk/run blend from movement
+	// speed automatically. The old cube stays hidden underneath.
+	UPROPERTY(VisibleAnywhere, Category = "Player|Visual")
+	TObjectPtr<class USkeletalMeshComponent> BodyMesh;
+
+	// Which way THIS mesh points, relative to the actor's forward.
+	// SKM_Manny_Simple's bounding box says its face points along +Y, so
+	// -90 turns it to the actor's +X. If your model ends up looking
+	// BACKWARD, you guessed the wrong side: set this to 90 instead.
+	UPROPERTY(EditAnywhere, Category = "Player|Visual")
+	float BodyFacingYaw = -90.f;
+
+	// The mesh the constructor loaded (restored when a dialogue ends).
+	TWeakObjectPtr<USkeletalMesh> DefaultBodyMesh;
+
+	// The AnimBlueprint the constructor installed. A dialogue beat that
+	// plays a raw animation flips the component into "single node" mode
+	// (UE 5.8's PlayAnimation does that), which EVICTS the AnimBP — so
+	// CloseDialogue must put it back, or walking animations are dead for
+	// the rest of the session.
+	UPROPERTY()
+	TSubclassOf<UAnimInstance> DefaultAnimClass;
+
 	// Paints the cube mesh with CubeColor. Used on the server AND clients.
 	void ApplyCubeColor();
 
@@ -105,9 +149,6 @@ private:
 
 	// Mouse vertical axis -> tilt the camera up/down.
 	void LookUp(float Value);
-
-	// "Interact" action (the E key) was pressed.
-	void Interact();
 
 	// Server RPC: validate the request, then confirm it on screen.
 	// (UFUNCTION(Server) = when a client calls this, the body actually runs

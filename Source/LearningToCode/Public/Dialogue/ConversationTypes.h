@@ -17,6 +17,8 @@
 #include "ConversationTypes.generated.h"
 
 class USoundWave;
+class USkeletalMesh;
+class UAnimSequenceBase;
 
 // The "attitude" of a player reply. Drives the reply bar color AND the
 // reputation: Friendly replies (+1 friendly), Rude replies (+1 rude).
@@ -145,6 +147,30 @@ struct FDialogueNode : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Camera", meta = (EditCondition = "bUseNPCLocation"))
 	FRotator NPCRotation = FRotator::ZeroRotator;
+
+	// ----- Model + animation for this beat (optional) -----
+	// Swap what the player and the NPC LOOK like for this line, and play
+	// an animation while the line is on screen (looped). Leave a Model
+	// empty to keep the current body; leave an Animation empty to just
+	// stand still. Tint recolors the model (white = no recolor) — handy
+	// for "red = the NPC" while testing.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Model")
+	TSoftObjectPtr<USkeletalMesh> PlayerModel;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Model")
+	TSoftObjectPtr<UAnimSequenceBase> PlayerAnimation;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Model")
+	FLinearColor PlayerModelTint = FLinearColor::White;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Model")
+	TSoftObjectPtr<USkeletalMesh> NPCModel;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Model")
+	TSoftObjectPtr<UAnimSequenceBase> NPCAnimation;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dialogue|Model")
+	FLinearColor NPCModelTint = FLinearColor::White;
 
 	// Human voice recording for this line (optional). Leave empty and the
 	// text-to-speech voice reads it instead. Uses the same culture-

@@ -4,10 +4,15 @@
 
 #include "Player/PlayerCharacter.h"
 
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dialogue/DialogueConversation.h" // the per-NPC conversation asset
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -50,6 +55,41 @@ APlayerCharacter::APlayerCharacter()
 	CubeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	// ---------------------------------------------------------------
+	// 3. The skeletal body — the UE5 mannequin, driven by an AnimBP
+	// ---------------------------------------------------------------
+	// The cube stays (hidden) so the map and the color logic keep
+	// working; the mannequin is what you actually see. Feet sit at the
+	// cube's bottom edge (-50 from center).
+	BodyMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("BodyMesh"));
+	BodyMesh->SetupAttachment(RootComponent);
+	BodyMesh->SetRelativeLocation(FVector(0.f, 0.f, -50.f));
+	BodyMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f)); // mesh faces +Y → turn to actor forward
+	BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MannyAsset(
+		TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"));
+	if (MannyAsset.Succeeded())
+	{
+		BodyMesh->SetSkeletalMeshAsset(MannyAsset.Object);
+		DefaultBodyMesh = MannyAsset.Object;
+	}
+
+	// The AnimBlueprint that makes the body MOVE: ABP_Unarmed blends
+	// MM_Idle / walk / jog from the pawn's speed (via its Idle_Walk_Run
+	// blend space), so walking around animates correctly instead of
+	// sliding or T-posing.
+	static ConstructorHelpers::FClassFinder<UAnimInstance> UnarmedAnimBP(
+		TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C"));
+	if (UnarmedAnimBP.Succeeded())
+	{
+		BodyMesh->SetAnimInstanceClass(UnarmedAnimBP.Class);
+		DefaultAnimClass = UnarmedAnimBP.Class; // remembered for dialogue restore
+	}
+
+	// The cube is hidden in game — the mannequin is the body now.
+	CubeMesh->SetHiddenInGame(true);
+
+	// ---------------------------------------------------------------
 	// 3. Camera: spring arm behind the cube + camera on its tip
 	// ---------------------------------------------------------------
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -80,7 +120,7 @@ APlayerCharacter::APlayerCharacter()
 	// ---------------------------------------------------------------
 	// 5. Movement feel
 	// ---------------------------------------------------------------
-	MoveSpeed = 600.f;                        // cm/s (a bit faster than the default 600 walk speed)
+	MoveSpeed = 400.f;                        // cm/s — matches the mannequin's JOG animation, so the feet plant instead of skating (the old 600 cube-speed outran the blend space)
 	GetCharacterMovement()->MaxWalkSpeed = MoveSpeed;
 	GetCharacterMovement()->BrakingDecelerationWalking = 2000.f; // stops snappily, not icy
 
@@ -105,6 +145,13 @@ void APlayerCharacter::BeginPlay()
 	// Re-apply the speed here too, so if MoveSpeed was tweaked in the
 	// editor (Blueprint defaults), it still takes effect at runtime.
 	GetCharacterMovement()->MaxWalkSpeed = MoveSpeed;
+
+	// And the body's facing yaw (tweak BodyFacingYaw in the editor if a
+	// different model points a different way).
+	if (BodyMesh)
+	{
+		BodyMesh->SetRelativeRotation(FRotator(0.f, BodyFacingYaw, 0.f));
+	}
 }
 
 void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -209,7 +256,13 @@ void APlayerCharacter::Interact()
 	// multiplayer: clients request, servers decide.
 	if (CurrentInteractTarget.IsValid())
 	{
+		UE_LOG(LogTemp, Display, TEXT("Interact: E pressed — client target = %s"),
+			*CurrentInteractTarget->GetName());
 		ServerInteract(CurrentInteractTarget.Get());
+	}
+	else
+	{
+		UE_LOG(LogTemp, Display, TEXT("Interact: E pressed — client target = NULL (ignored)"));
 	}
 }
 
@@ -220,6 +273,10 @@ void APlayerCharacter::ServerInteract_Implementation(AActor* TargetNPC)
 	ANPC* NPC = Cast<ANPC>(TargetNPC);
 	if (NPC == nullptr || !NPC->IsPawnOverlapping(this))
 	{
+		// TEMP debug: the server rejected the E press — usually because its
+		// inside-list went stale (pawn teleported without overlap events).
+		UE_LOG(LogTemp, Display, TEXT("Interact: SERVER rejected E — overlapping=%s"),
+			(NPC != nullptr && NPC->IsPawnOverlapping(this)) ? TEXT("yes") : TEXT("NO"));
 		return;
 	}
 
@@ -289,18 +346,27 @@ void APlayerCharacter::OnRep_CubeColor()
 
 void APlayerCharacter::ApplyCubeColor()
 {
-	if (!IsValid(CubeMesh))
-	{
-		return;
-	}
-
 	// The cube's material is SHARED by every BasicShapes mesh in the game,
 	// so we can't edit it directly (that would recolor all cubes). Instead
 	// we make a private copy per cube — a "dynamic material instance" —
 	// and change only its Color parameter.
-	if (UMaterialInstanceDynamic* ColorInstance = CubeMesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (IsValid(CubeMesh))
 	{
-		ColorInstance->SetVectorParameterValue(TEXT("Color"), CubeColor);
+		if (UMaterialInstanceDynamic* ColorInstance = CubeMesh->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			ColorInstance->SetVectorParameterValue(TEXT("Color"), CubeColor);
+		}
+	}
+
+	// The mannequin body carries the same per-player color, so you can
+	// still tell each other apart now that everyone wears Manny.
+	if (IsValid(BodyMesh))
+	{
+		if (UMaterialInstanceDynamic* BodyInstance = BodyMesh->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			BodyInstance->SetVectorParameterValue(TEXT("Color"), CubeColor);
+			BodyInstance->SetVectorParameterValue(TEXT("BaseColor"), CubeColor);
+		}
 	}
 }
 
@@ -312,6 +378,78 @@ void APlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	// that can see this pawn — including players who join later, who get
 	// the current value the moment their cube spawns.
 	DOREPLIFETIME(APlayerCharacter, CubeColor);
+}
+
+// ---------------------------------------------------------------------
+// Dialogue appearance: a conversation beat can swap the body's model,
+// loop a talking animation over the top of the AnimBP, and recolor it.
+// ClearDialogueAppearance restores the default mannequin and hands
+// animation control back to the AnimBlueprint (Stop() ends the override,
+// the state machine resumes idle/walk instantly).
+// ---------------------------------------------------------------------
+
+void APlayerCharacter::SetDialogueAppearance(const TSoftObjectPtr<USkeletalMesh>& Model,
+	const TSoftObjectPtr<UAnimSequenceBase>& Animation,
+	const FLinearColor& Tint)
+{
+	if (BodyMesh == nullptr)
+	{
+		return;
+	}
+
+	if (USkeletalMesh* LoadedMesh = Model.IsNull() ? nullptr : Model.LoadSynchronous())
+	{
+		BodyMesh->SetSkeletalMeshAsset(LoadedMesh);
+	}
+
+	if (UMaterialInstanceDynamic* Mid = BodyMesh->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		Mid->SetVectorParameterValue(TEXT("Color"), Tint);
+		Mid->SetVectorParameterValue(TEXT("BaseColor"), Tint);
+	}
+
+	if (UAnimSequenceBase* Anim = Animation.IsNull() ? nullptr : Animation.LoadSynchronous())
+	{
+		// Loops over the AnimBP for the duration of the beat. (NOTE: UE
+		// 5.8's PlayAnimation switches the component into single-node
+		// mode — ClearDialogueAppearance must restore the AnimBP.)
+		BodyMesh->PlayAnimation(Anim, true);
+	}
+	else if (BodyMesh->GetAnimationMode() == EAnimationMode::AnimationSingleNode)
+	{
+		// Row without an animation mid-dialogue: drop the override.
+		BodyMesh->Stop();
+	}
+}
+
+void APlayerCharacter::ClearDialogueAppearance()
+{
+	if (BodyMesh == nullptr)
+	{
+		return;
+	}
+
+	if (USkeletalMesh* Default = DefaultBodyMesh.Get())
+	{
+		BodyMesh->SetSkeletalMeshAsset(Default);
+	}
+
+	// THE important part: a dialogue beat that played a raw animation put
+	// the component into single-node mode, which threw away the
+	// AnimBlueprint. Put the AnimBP back so idle/walk/run blending works
+	// again after the conversation.
+	if (DefaultAnimClass != nullptr)
+	{
+		BodyMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		BodyMesh->SetAnimInstanceClass(DefaultAnimClass);
+	}
+	else
+	{
+		BodyMesh->Stop();
+	}
+
+	// Put the player's own color back on.
+	ApplyCubeColor();
 }
 
 // Close the LOCTEXT namespace opened near the top of this file.
